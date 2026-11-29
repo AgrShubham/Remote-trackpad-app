@@ -48,12 +48,12 @@ export const DarkTokens = {
 };
 
 export const LightTokens = {
-  // Backgrounds & Surfaces (Crisp Studio Light)
-  bgObsidian: '#f1f5f9',
+  // Backgrounds & Surfaces (Studio Neutral Light - Zinc)
+  bgObsidian: '#f4f4f5',
   bgSurface: '#ffffff',
   cardBase: '#ffffff',
-  cardElevated: '#f8fafc',
-  cardHighlight: '#e2e8f0',
+  cardElevated: '#ececef',
+  cardHighlight: '#e4e4e7',
 
   // Accents (Adjusted for high legibility on light background)
   teal: '#0d9488',
@@ -73,16 +73,16 @@ export const LightTokens = {
   statusDisconnected: '#dc2626',
 
   // Borders & Glows
-  borderSubtle: 'rgba(0, 0, 0, 0.08)',
-  borderLight: 'rgba(0, 0, 0, 0.14)',
+  borderSubtle: 'rgba(24, 24, 27, 0.09)',
+  borderLight: 'rgba(24, 24, 27, 0.16)',
   borderTeal: 'rgba(13, 148, 136, 0.4)',
   glowTeal: 'rgba(13, 148, 136, 0.20)',
 
-  // Text Hierarchy
-  textWhite: '#0f172a', // Deep Slate 900 for primary text in light mode!
-  textSecondary: '#475569', // Slate 600
-  textMuted: '#64748b', // Slate 500
-  textDim: '#94a3b8', // Slate 400
+  // Text Hierarchy (WCAG AA+ Contrast)
+  textWhite: '#18181b',
+  textSecondary: '#52525b',
+  textMuted: '#71717a',
+  textDim: '#a1a1aa',
 
   // Tactile Grid / Dotted Canvas
   dotColor: 'rgba(0, 0, 0, 0.10)',

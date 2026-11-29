@@ -80,6 +80,21 @@ class UdpInputService {
     }
   }
 
+  public sendXInputStick(side: 'L' | 'R', x: number, y: number) {
+    if (!this.isReady()) return false;
+    try {
+      const payload = `X${side} ${x.toFixed(3)} ${y.toFixed(3)}`;
+      this.socket.send(payload, 0, payload.length, this.targetPort, this.targetHost, (err: any) => {
+        if (err) {
+          console.warn('UDP XInput send error:', err);
+        }
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   public close() {
     if (this.socket) {
       try {

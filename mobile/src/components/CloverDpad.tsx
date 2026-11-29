@@ -6,16 +6,19 @@ import { useTheme } from '../theme/ThemeContext';
 
 interface CloverDpadProps {
   size?: number;
+  xinputMode?: boolean;
 }
 
 type DirectionKey = 'up' | 'down' | 'left' | 'right';
 
-export const CloverDpad: React.FC<CloverDpadProps> = ({ size = 122 }) => {
+export const CloverDpad: React.FC<CloverDpadProps> = ({ size = 122, xinputMode = false }) => {
   const { isDark, tokens, accent } = useTheme();
   const [activeDirs, setActiveDirs] = useState<DirectionKey[]>([]);
   const activeDirsRef = useRef<DirectionKey[]>([]);
   const sizeRef = useRef(size);
   sizeRef.current = size;
+  const xinputModeRef = useRef(xinputMode);
+  xinputModeRef.current = xinputMode;
 
   const syncDirections = (nextDirs: DirectionKey[]) => {
     const prev = activeDirsRef.current;
@@ -26,13 +29,15 @@ export const CloverDpad: React.FC<CloverDpadProps> = ({ size = 122 }) => {
     // Release directions no longer pressed
     prev.forEach((d) => {
       if (!nextDirs.includes(d)) {
-        socketService.gamepadButtonUp(d);
+        if (xinputModeRef.current) socketService.xinputButtonUp(d.toUpperCase());
+        else socketService.gamepadButtonUp(d);
       }
     });
     // Press newly active directions
     nextDirs.forEach((d) => {
       if (!prev.includes(d)) {
-        socketService.gamepadButtonDown(d);
+        if (xinputModeRef.current) socketService.xinputButtonDown(d.toUpperCase());
+        else socketService.gamepadButtonDown(d);
       }
     });
 

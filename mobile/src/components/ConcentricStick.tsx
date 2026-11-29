@@ -19,6 +19,7 @@ interface ConcentricStickProps {
   deadzone?: number;
   sensitivity?: number;
   sprintRingEnabled?: boolean;
+  xinputMode?: boolean;
   onStickClick?: () => void;
   onAxesChange?: (x: number, y: number) => void;
 }
@@ -30,6 +31,7 @@ export const ConcentricStick: React.FC<ConcentricStickProps> = ({
   deadzone = 0.12,
   sensitivity = 1.0,
   sprintRingEnabled = true,
+  xinputMode = false,
   onStickClick,
   onAxesChange,
 }) => {
@@ -47,6 +49,8 @@ export const ConcentricStick: React.FC<ConcentricStickProps> = ({
   isRightStickRef.current = isRightStick;
   const sprintEnabledRef = useRef(sprintRingEnabled);
   sprintEnabledRef.current = sprintRingEnabled;
+  const xinputModeRef = useRef(xinputMode);
+  xinputModeRef.current = xinputMode;
   const onStickClickRef = useRef(onStickClick);
   onStickClickRef.current = onStickClick;
   const onAxesChangeRef = useRef(onAxesChange);
@@ -163,7 +167,9 @@ export const ConcentricStick: React.FC<ConcentricStickProps> = ({
     wasSprinting.current = false;
     setIsSprinting(false);
 
-    if (!isRightStickRef.current) {
+    if (xinputModeRef.current) {
+      socketService.xinputStick(isRightStickRef.current ? 'R' : 'L', 0, 0);
+    } else if (!isRightStickRef.current) {
       syncKeys([]);
     }
     if (onAxesChangeRef.current) {
@@ -204,7 +210,7 @@ export const ConcentricStick: React.FC<ConcentricStickProps> = ({
         maxNormDist.current = 0;
         setIsEngaged(true);
         hapticsService.dpad();
-        if (isRightStickRef.current) {
+        if (isRightStickRef.current && !xinputModeRef.current) {
           startAimLoop();
         }
       },
@@ -234,7 +240,14 @@ export const ConcentricStick: React.FC<ConcentricStickProps> = ({
           onAxesChangeRef.current(normX, normY);
         }
 
-        if (isRightStickRef.current) {
+        if (xinputModeRef.current) {
+          const dz = deadzoneRef.current;
+          if (normR < dz) {
+            socketService.xinputStick(isRightStickRef.current ? 'R' : 'L', 0, 0);
+          } else {
+            socketService.xinputStick(isRightStickRef.current ? 'R' : 'L', normX, normY);
+          }
+        } else if (isRightStickRef.current) {
           rightAxes.current = { x: normX, y: normY };
         } else {
           const keys = evaluateOctant(normX, normY, normR);

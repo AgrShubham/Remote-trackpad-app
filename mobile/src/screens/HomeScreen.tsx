@@ -49,16 +49,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const isConnected = connectionStatus === 'connected';
   const isConnecting = connectionStatus === 'connecting';
 
-  // Matte monochromatic surfaces matching the redesigned Gamepad
+  // Matte monochromatic surfaces matching Dark & Studio Light modes
   const mono = {
-    bg: isDark ? '#1e1e20' : '#f1f5f9',
+    bg: isDark ? '#1e1e20' : '#f4f4f5',
     card: isDark ? '#27272a' : '#ffffff',
-    elevated: isDark ? '#323236' : '#f8fafc',
-    border: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.1)',
-    text: isDark ? '#ececef' : '#0f172a',
-    subtext: isDark ? '#a1a1aa' : '#64748b',
-    icon: isDark ? '#e4e4e7' : '#1e293b',
+    elevated: isDark ? '#323236' : '#ececef',
+    border: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(24, 24, 27, 0.09)',
+    text: isDark ? '#ececef' : '#18181b',
+    subtext: isDark ? '#a1a1aa' : '#52525b',
+    icon: isDark ? '#e4e4e7' : '#27272a',
   };
+
+  const lightShadow = !isDark
+    ? {
+        shadowColor: '#18181b',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 2,
+      }
+    : undefined;
 
   const handleDeckPress = (deck: ControlDeckType) => {
     hapticsService.light();
@@ -122,6 +132,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               backgroundColor: mono.card,
               borderColor: isConnected ? accentColor : mono.border,
             },
+            lightShadow,
             isLandscape && styles.heroCardLandscape,
           ]}
           onPress={() => {
@@ -197,7 +208,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <View style={styles.bentoGrid}>
           {/* 1. Touchpad */}
           <TouchableOpacity
-            style={[styles.bentoCard, { width: cardWidth, backgroundColor: mono.card, borderColor: mono.border }]}
+            style={[styles.bentoCard, { width: cardWidth, backgroundColor: mono.card, borderColor: mono.border }, lightShadow]}
             onPress={() => handleDeckPress('touchpad')}
             activeOpacity={0.8}
           >
@@ -385,7 +396,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 100,
+    paddingBottom: 116,
   },
   topBar: {
     flexDirection: 'row',

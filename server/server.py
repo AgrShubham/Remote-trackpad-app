@@ -465,6 +465,18 @@ def run_udp_input_server(port=5002):
                 dx = float(parts[1])
                 dy = float(parts[2])
                 native_mouse_scroll(dx, dy)
+            elif cmd == "XL" and len(parts) >= 3:
+                x = max(-1.0, min(1.0, float(parts[1])))
+                y = max(-1.0, min(1.0, float(parts[2])))
+                set_xinput_stick("L", x, y)
+            elif cmd == "XR" and len(parts) >= 3:
+                x = max(-1.0, min(1.0, float(parts[1])))
+                y = max(-1.0, min(1.0, float(parts[2])))
+                set_xinput_stick("R", x, y)
+            elif cmd == "XT" and len(parts) >= 3:
+                lt = max(0.0, min(1.0, float(parts[1])))
+                rt = max(0.0, min(1.0, float(parts[2])))
+                set_xinput_triggers(lt, rt)
         except Exception:
             pass
 
@@ -766,8 +778,175 @@ def handle_gamepad_release_all():
 
         native_mouse_up("left")
         native_mouse_up("right")
+        release_all_xinput()
     except Exception as e:
         print("Error in gamepad_release_all:", e)
+
+
+# ----------------- Virtual Xbox 360 (XInput) Engine ----------------- #
+try:
+    import vgamepad as vg
+    _HAS_VGAMEPAD_PKG = True
+except Exception:
+    vg = None
+    _HAS_VGAMEPAD_PKG = False
+
+_xinput_gp = None
+_xinput_init_attempted = False
+_xinput_lock = threading.Lock()
+
+
+def get_xinput_gamepad():
+    """Lazily initializes ViGEmBus VX360Gamepad if vgamepad and ViGEmBus are installed."""
+    global _xinput_gp, _xinput_init_attempted
+    if _xinput_gp is not None:
+        return _xinput_gp
+    if _xinput_init_attempted or not _HAS_VGAMEPAD_PKG:
+        return None
+    with _xinput_lock:
+        if _xinput_gp is not None:
+            return _xinput_gp
+        if _xinput_init_attempted:
+            return None
+        _xinput_init_attempted = True
+        try:
+            _xinput_gp = vg.VX360Gamepad()
+            print("  * Virtual Xbox 360 Controller (XInput): Active", flush=True)
+        except Exception as e:
+            print(f"  * Virtual Xbox 360 Controller unavailable (ViGEmBus required): {e}", flush=True)
+            _xinput_gp = None
+    return _xinput_gp
+
+
+def _resolve_xinput_button(btn_name):
+    if not _HAS_VGAMEPAD_PKG or not btn_name:
+        return None
+    b = str(btn_name).upper().strip()
+    mapping = {
+        "A": vg.XUSB_BUTTON.XUSB_GAMEPAD_A,
+        "B": vg.XUSB_BUTTON.XUSB_GAMEPAD_B,
+        "X": vg.XUSB_BUTTON.XUSB_GAMEPAD_X,
+        "Y": vg.XUSB_BUTTON.XUSB_GAMEPAD_Y,
+        "LB": vg.XUSB_BUTTON.XUSB_GAMEPAD_LEFT_SHOULDER,
+        "RB": vg.XUSB_BUTTON.XUSB_GAMEPAD_RIGHT_SHOULDER,
+        "LS": vg.XUSB_BUTTON.XUSB_GAMEPAD_LEFT_THUMB,
+        "RS": vg.XUSB_BUTTON.XUSB_GAMEPAD_RIGHT_THUMB,
+        "START": vg.XUSB_BUTTON.XUSB_GAMEPAD_START,
+        "SELECT": vg.XUSB_BUTTON.XUSB_GAMEPAD_BACK,
+        "BACK": vg.XUSB_BUTTON.XUSB_GAMEPAD_BACK,
+        "UP": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_UP,
+        "DOWN": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_DOWN,
+        "LEFT": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_LEFT,
+        "RIGHT": vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_RIGHT,
+    }
+    return mapping.get(b)
+
+
+def set_xinput_stick(side, x, y):
+    gp = get_xinput_gamepad()
+    if gp is None:
+        return
+    with _xinput_lock:
+        if side == "L":
+            gp.left_joystick_float(x_value_float=x, y_value_float=-y)
+        else:
+            gp.right_joystick_float(x_value_float=x, y_value_float=-y)
+        gp.update()
+
+
+def set_xinput_triggers(lt, rt):
+    gp = get_xinput_gamepad()
+    if gp is None:
+        return
+    with _xinput_lock:
+        gp.left_trigger_float(value_float=lt)
+        gp.right_trigger_float(value_float=rt)
+        gp.update()
+
+
+def release_all_xinput():
+    gp = _xinput_gp
+    if gp is None:
+        return
+    with _xinput_lock:
+        gp.reset()
+        gp.update()
+
+
+@socketio.on("get_xinput_status")
+def handle_get_xinput_status():
+    gp = get_xinput_gamepad()
+    socketio.emit("xinput_status", {"available": gp is not None})
+
+
+@socketio.on("xinput_button_down")
+def handle_xinput_button_down(data):
+    if inputs_paused:
+        return
+    packet_stats["total_tcp"] += 1
+    gp = get_xinput_gamepad()
+    if gp is None:
+        return
+    try:
+        btn = str(data.get("button", "")).upper().strip()
+        with _xinput_lock:
+            if btn == "LT":
+                gp.left_trigger_float(value_float=1.0)
+                gp.update()
+            elif btn == "RT":
+                gp.right_trigger_float(value_float=1.0)
+                gp.update()
+            else:
+                xbtn = _resolve_xinput_button(btn)
+                if xbtn is not None:
+                    gp.press_button(button=xbtn)
+                    gp.update()
+    except Exception as e:
+        print("Error in xinput_button_down:", e)
+
+
+@socketio.on("xinput_button_up")
+def handle_xinput_button_up(data):
+    if inputs_paused:
+        return
+    packet_stats["total_tcp"] += 1
+    gp = get_xinput_gamepad()
+    if gp is None:
+        return
+    try:
+        btn = str(data.get("button", "")).upper().strip()
+        with _xinput_lock:
+            if btn == "LT":
+                gp.left_trigger_float(value_float=0.0)
+                gp.update()
+            elif btn == "RT":
+                gp.right_trigger_float(value_float=0.0)
+                gp.update()
+            else:
+                xbtn = _resolve_xinput_button(btn)
+                if xbtn is not None:
+                    gp.release_button(button=xbtn)
+                    gp.update()
+    except Exception as e:
+        print("Error in xinput_button_up:", e)
+
+
+@socketio.on("xinput_stick")
+def handle_xinput_stick(data):
+    if inputs_paused:
+        return
+    try:
+        side = str(data.get("side", "L")).upper()
+        x = max(-1.0, min(1.0, float(data.get("x", 0.0))))
+        y = max(-1.0, min(1.0, float(data.get("y", 0.0))))
+        set_xinput_stick(side, x, y)
+    except Exception as e:
+        print("Error in xinput_stick:", e)
+
+
+@socketio.on("xinput_release_all")
+def handle_xinput_release_all():
+    release_all_xinput()
 
 
 

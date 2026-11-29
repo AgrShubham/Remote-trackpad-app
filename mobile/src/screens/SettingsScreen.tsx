@@ -1230,7 +1230,7 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     },
     inlineSegmented: {
       flexDirection: 'row',
-      backgroundColor: isDark ? '#0b0d14' : tokens.cardElevated,
+      backgroundColor: isDark ? '#1e1e20' : tokens.cardElevated,
       borderRadius: 10,
       padding: 3,
       borderWidth: 1,
@@ -1265,7 +1265,7 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
       justifyContent: 'center',
     },
     togglePillOff: {
-      backgroundColor: isDark ? '#202230' : '#cbd5e1',
+      backgroundColor: isDark ? '#323236' : '#d4d4d8',
       borderColor: tokens.borderLight,
     },
     toggleKnob: {
@@ -1284,7 +1284,7 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     },
     segmentedRow: {
       flexDirection: 'row',
-      backgroundColor: isDark ? '#0b0d14' : tokens.cardElevated,
+      backgroundColor: isDark ? '#1e1e20' : tokens.cardElevated,
       borderRadius: 10,
       padding: 3,
       gap: 4,

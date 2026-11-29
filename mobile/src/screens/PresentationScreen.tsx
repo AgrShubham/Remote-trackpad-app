@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import { CyberTokens } from '../theme/cyberTokens';
@@ -27,6 +28,8 @@ export const PresentationScreen: React.FC<PresentationScreenProps> = ({
   accentColor: propAccentColor,
 }) => {
   const { isDark, tokens, accent } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
   const accentColor = propAccentColor || accent.primary || tokens.emerald;
   // Timer State (Target in seconds, default 15 minutes = 900s)
   const [targetSeconds, setTargetSeconds] = useState<number>(900);
@@ -195,7 +198,13 @@ export const PresentationScreen: React.FC<PresentationScreenProps> = ({
         )}
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          isLandscape && { maxWidth: 680, width: '100%', alignSelf: 'center' },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Rehearsal Countdown Timer Card */}
         <View style={styles.timerCard}>
           <View style={styles.timerHeader}>

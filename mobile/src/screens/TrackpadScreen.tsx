@@ -453,7 +453,7 @@ export const TrackpadScreen: React.FC<TrackpadScreenProps> = ({
             activeOpacity={0.75}
             focusable={false}
           >
-            <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#60a5fa" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+            <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={tokens.textWhite} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
               <Path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
             </Svg>
             <Text style={[styles.sensitivityPillText, { color: tokens.textSecondary }]}>{speed.toFixed(1)}× Sensitivity</Text>
@@ -567,7 +567,7 @@ export const TrackpadScreen: React.FC<TrackpadScreenProps> = ({
               height={15}
               viewBox="0 0 24 24"
               fill="none"
-              stroke={leftClickActive ? '#ffffff' : '#60a5fa'}
+              stroke={leftClickActive ? '#ffffff' : tokens.textSecondary}
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -594,7 +594,7 @@ export const TrackpadScreen: React.FC<TrackpadScreenProps> = ({
             ]}
             {...scrollStripPanResponder.panHandlers}
           >
-            <Svg width={14} height={18} viewBox="0 0 24 24" fill="none" stroke="#60a5fa" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+            <Svg width={14} height={18} viewBox="0 0 24 24" fill="none" stroke={tokens.textSecondary} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
               <Path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5" />
             </Svg>
             <Text style={styles.scrollStripText}>SCROLL</Text>
@@ -612,7 +612,7 @@ export const TrackpadScreen: React.FC<TrackpadScreenProps> = ({
               height={15}
               viewBox="0 0 24 24"
               fill="none"
-              stroke={rightClickActive ? '#ffffff' : '#60a5fa'}
+              stroke={rightClickActive ? '#ffffff' : tokens.textSecondary}
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"

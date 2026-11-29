@@ -6,6 +6,7 @@ import {
   StyleSheet,
   PanResponder,
   ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Path, Rect, Circle, Polygon } from 'react-native-svg';
 import { socketService } from '../services/SocketService';
@@ -22,6 +23,8 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
   onToggleFullscreen,
 }) => {
   const { isDark, tokens } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
   const [volume, setVolume] = useState<number>(60);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -94,7 +97,13 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#1e1e20' : tokens.bgObsidian }, isFullscreen && styles.containerFullscreen]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          isLandscape && { maxWidth: 680, width: '100%', alignSelf: 'center' },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Header Bar */}
         <View style={styles.header}>
           <View style={styles.titleRow}>

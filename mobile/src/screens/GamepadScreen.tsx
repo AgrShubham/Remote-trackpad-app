@@ -10,6 +10,7 @@ import {
   TextInput,
   LayoutChangeEvent,
   ScrollView,
+  Share,
 } from 'react-native';
 import Orientation from 'react-native-orientation-locker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -48,6 +49,16 @@ const GAMEPAD_SENSITIVITY_KEY = '@remote_mouse_gp_sensitivity';
 const GAMEPAD_AMB_MOUSE_ENABLED_KEY = '@remote_mouse_gp_amb_enabled';
 const GAMEPAD_AMB_MOUSE_SPEED_KEY = '@remote_mouse_gp_amb_speed';
 const GAMEPAD_CUSTOM_LAYOUTS_KEY = '@remote_mouse_gp_custom_layouts_v1';
+const GAMEPAD_XINPUT_MODE_KEY = '@remote_mouse_gp_xinput_mode';
+const GAMEPAD_PROFILES_KEY = '@remote_mouse_gp_profiles_v1';
+
+interface CustomGamepadProfile {
+  id: string;
+  name: string;
+  preset: GamepadPreset;
+  subPage: number;
+  layout: LayoutMap;
+}
 
 export type GamepadPreset = 'xbox' | 'combat' | 'racing' | 'basic';
 
@@ -110,6 +121,11 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
 
   const [savedLayouts, setSavedLayouts] = useState<Record<string, LayoutMap>>({});
   const [draftLayout, setDraftLayout] = useState<LayoutMap | null>(null);
+  const [customProfiles, setCustomProfiles] = useState<CustomGamepadProfile[]>([]);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [newProfileName, setNewProfileName] = useState('');
+  const [importJsonText, setImportJsonText] = useState('');
+  const [profileStatusMsg, setProfileStatusMsg] = useState<string | null>(null);
 
   const [isDashboardOpen, setIsDashboardOpen] = useState(false);
   const [isTuningOpen, setIsTuningOpen] = useState(false);
@@ -125,6 +141,7 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
   const [stickSensitivity, setStickSensitivity] = useState<number>(1.0);
   const [ambientMouseEnabled, setAmbientMouseEnabled] = useState<boolean>(true);
   const [ambientMouseSpeed, setAmbientMouseSpeed] = useState<number>(1.4);
+  const [xinputMode, setXinputMode] = useState<boolean>(false);
 
   const [rebindTarget, setRebindTarget] = useState<ButtonBinding | null>(null);
   const [rebindModalVisible, setRebindModalVisible] = useState(false);
@@ -306,7 +323,7 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
 
   const loadSavedSettings = async () => {
     try {
-      const [b, p, pg, dz, sens, ambEn, ambSp, layoutsJson] = await Promise.all([
+      const [b, p, pg, dz, sens, ambEn, ambSp, layoutsJson, xinputPref, profilesJson] = await Promise.all([
         AsyncStorage.getItem(GAMEPAD_BINDINGS_KEY),
         AsyncStorage.getItem(GAMEPAD_PRESET_KEY),
         AsyncStorage.getItem(GAMEPAD_PAGE_KEY),
@@ -315,6 +332,8 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
         AsyncStorage.getItem(GAMEPAD_AMB_MOUSE_ENABLED_KEY),
         AsyncStorage.getItem(GAMEPAD_AMB_MOUSE_SPEED_KEY),
         AsyncStorage.getItem(GAMEPAD_CUSTOM_LAYOUTS_KEY),
+        AsyncStorage.getItem(GAMEPAD_XINPUT_MODE_KEY),
+        AsyncStorage.getItem(GAMEPAD_PROFILES_KEY),
       ]);
       if (b) setBindings(JSON.parse(b));
       if (p && ['xbox', 'combat', 'racing', 'basic'].includes(p)) {
@@ -326,6 +345,8 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
       if (ambEn !== null) setAmbientMouseEnabled(ambEn === 'true');
       if (ambSp) setAmbientMouseSpeed(parseFloat(ambSp));
       if (layoutsJson) setSavedLayouts(JSON.parse(layoutsJson));
+      if (xinputPref !== null) setXinputMode(xinputPref === 'true');
+      if (profilesJson) setCustomProfiles(JSON.parse(profilesJson));
     } catch (e) {}
   };
 
@@ -394,6 +415,94 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
     } catch (e) {}
   };
 
+  // ================= CUSTOM PROFILES (CREATE / LOAD / IMPORT / EXPORT) =================
+  const saveCurrentAsProfile = async () => {
+    const trimmed = newProfileName.trim() || `${currentMeta.title} Custom`;
+    const newProf: CustomGamepadProfile = {
+      id: `prof_${Date.now()}`,
+      name: trimmed,
+      preset,
+      subPage,
+      layout: { ...activeLayout },
+    };
+    const updated = [newProf, ...customProfiles].slice(0, 12);
+    setCustomProfiles(updated);
+    setNewProfileName('');
+    setProfileStatusMsg(`Saved "${trimmed}"`);
+    hapticsService.medium();
+    try {
+      await AsyncStorage.setItem(GAMEPAD_PROFILES_KEY, JSON.stringify(updated));
+    } catch (e) {}
+  };
+
+  const applyProfile = async (prof: CustomGamepadProfile) => {
+    const targetKey = `${prof.preset}_${prof.subPage}_${stageSize.width > stageSize.height ? 'land' : 'port'}`;
+    const updatedLayouts = { ...savedLayouts, [targetKey]: prof.layout };
+    setSavedLayouts(updatedLayouts);
+    setPreset(prof.preset);
+    setSubPage(prof.subPage);
+    setIsProfileModalOpen(false);
+    setIsDashboardOpen(false);
+    hapticsService.medium();
+    try {
+      await AsyncStorage.setItem(GAMEPAD_CUSTOM_LAYOUTS_KEY, JSON.stringify(updatedLayouts));
+    } catch (e) {}
+  };
+
+  const deleteProfile = async (id: string) => {
+    const updated = customProfiles.filter((p) => p.id !== id);
+    setCustomProfiles(updated);
+    hapticsService.light();
+    try {
+      await AsyncStorage.setItem(GAMEPAD_PROFILES_KEY, JSON.stringify(updated));
+    } catch (e) {}
+  };
+
+  const exportCurrentProfile = async () => {
+    const payload: CustomGamepadProfile = {
+      id: `export_${Date.now()}`,
+      name: newProfileName.trim() || `${currentMeta.title} Profile`,
+      preset,
+      subPage,
+      layout: activeLayout,
+    };
+    try {
+      await Share.share({
+        title: `Gamepad Profile: ${payload.name}`,
+        message: JSON.stringify(payload),
+      });
+    } catch (e) {}
+  };
+
+  const importProfileFromJson = async () => {
+    try {
+      const parsed = JSON.parse(importJsonText.trim());
+      if (
+        !parsed ||
+        !['xbox', 'combat', 'racing', 'basic'].includes(parsed.preset) ||
+        typeof parsed.layout !== 'object'
+      ) {
+        setProfileStatusMsg('Invalid profile JSON.');
+        return;
+      }
+      const imported: CustomGamepadProfile = {
+        id: `imp_${Date.now()}`,
+        name: String(parsed.name || 'Imported Profile').slice(0, 28),
+        preset: parsed.preset,
+        subPage: Number(parsed.subPage) || 0,
+        layout: parsed.layout,
+      };
+      const updated = [imported, ...customProfiles].slice(0, 12);
+      setCustomProfiles(updated);
+      setImportJsonText('');
+      setProfileStatusMsg(`Imported "${imported.name}"`);
+      await AsyncStorage.setItem(GAMEPAD_PROFILES_KEY, JSON.stringify(updated));
+      await applyProfile(imported);
+    } catch {
+      setProfileStatusMsg('Could not parse JSON. Paste a valid exported profile.');
+    }
+  };
+
   const selectPreset = (nextPreset: GamepadPreset) => {
     if (editMode) setEditMode(false);
     setDraftLayout(null);
@@ -458,14 +567,18 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
     if (editModeRef.current) return;
     setPressed(id, true);
     const b = bindings[id] || DEFAULT_BINDINGS[id];
-    if (b) socketService.gamepadButtonDown(b.key);
+    if (xinputMode) {
+      socketService.xinputButtonDown(id);
+    } else if (b) {
+      socketService.gamepadButtonDown(b.key);
+    }
     if (kind === 'trigger') hapticsService.gamepadTrigger();
     else if (kind === 'bumper') hapticsService.gamepadBumper();
     else hapticsService.gamepadButton();
 
     if (longPressTimer.current) clearTimeout(longPressTimer.current);
     longPressTimer.current = setTimeout(() => {
-      if (b && !editModeRef.current) {
+      if (b && !editModeRef.current && !xinputMode) {
         setRebindTarget(b);
         setRebindModalVisible(true);
       }
@@ -480,7 +593,11 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
     setPressed(id, false);
     if (editModeRef.current) return;
     const b = bindings[id] || DEFAULT_BINDINGS[id];
-    if (b) socketService.gamepadButtonUp(b.key);
+    if (xinputMode) {
+      socketService.xinputButtonUp(id);
+    } else if (b) {
+      socketService.gamepadButtonUp(b.key);
+    }
   };
 
   const pressDirectIn = (uid: string, inputCode: string, tapOnly = false) => {
@@ -561,15 +678,15 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
   // ================= THEME-AWARE PALETTE =================
   const palette = useMemo(
     () => ({
-      canvasBg: isDark ? '#1e1e20' : '#f1f5f9',
+      canvasBg: isDark ? '#1e1e20' : '#f4f4f5',
       padBg: isDark ? 'rgba(72, 72, 76, 0.85)' : '#ffffff',
-      padBorder: isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(15, 23, 42, 0.16)',
+      padBorder: isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(24, 24, 27, 0.16)',
       padActiveBg: accent.primary,
-      padText: isDark ? '#ececef' : '#0f172a',
+      padText: isDark ? '#ececef' : '#18181b',
       pillBg: isDark ? 'rgba(54, 54, 58, 0.92)' : '#ffffff',
-      mutedText: isDark ? '#a1a1aa' : '#64748b',
+      mutedText: isDark ? '#a1a1aa' : '#52525b',
       modalBg: isDark ? '#18181b' : '#ffffff',
-      tileBg: isDark ? '#27272a' : '#f8fafc',
+      tileBg: isDark ? '#27272a' : '#ececef',
     }),
     [isDark, accent.primary]
   );
@@ -640,7 +757,7 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
               </Text>
             </TouchableOpacity>
           )}
-          {wrapMovable('DPAD', <CloverDpad size={dpadSize} />)}
+          {wrapMovable('DPAD', <CloverDpad size={dpadSize} xinputMode={xinputMode} />)}
           {wrapMovable(
             'LS_CLICK',
             <TouchableOpacity
@@ -661,7 +778,12 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
               size={stickSize}
               deadzone={deadzone}
               sensitivity={stickSensitivity}
-              onStickClick={() => pressDirectIn('LS_TAP', bindings.LS?.key || 'shift', true)}
+              xinputMode={xinputMode}
+              onStickClick={() =>
+                xinputMode
+                  ? (socketService.xinputButtonDown('LS'), setTimeout(() => socketService.xinputButtonUp('LS'), 45))
+                  : pressDirectIn('LS_TAP', bindings.LS?.key || 'shift', true)
+              }
             />
           )}
 
@@ -716,7 +838,12 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
               size={stickSize}
               deadzone={deadzone}
               sensitivity={stickSensitivity}
-              onStickClick={() => pressDirectIn('RS_TAP', bindings.RS?.key || 'f', true)}
+              xinputMode={xinputMode}
+              onStickClick={() =>
+                xinputMode
+                  ? (socketService.xinputButtonDown('RS'), setTimeout(() => socketService.xinputButtonUp('RS'), 45))
+                  : pressDirectIn('RS_TAP', bindings.RS?.key || 'f', true)
+              }
             />
           )}
           {wrapMovable(
@@ -1587,6 +1714,30 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
 
               <View style={[styles.quickActionRow, { marginTop: 8 }]}>
                 <TouchableOpacity
+                  style={[
+                    styles.quickActionBtn,
+                    {
+                      backgroundColor: xinputMode ? accent.primary : palette.tileBg,
+                      borderColor: xinputMode ? accent.primary : palette.padBorder,
+                    },
+                  ]}
+                  onPress={() => {
+                    const next = !xinputMode;
+                    socketService.gamepadReleaseAll();
+                    socketService.xinputReleaseAll();
+                    setXinputMode(next);
+                    AsyncStorage.setItem(GAMEPAD_XINPUT_MODE_KEY, String(next)).catch(() => {});
+                    hapticsService.medium();
+                  }}
+                >
+                  <Text style={[styles.quickActionText, { color: xinputMode ? '#fff' : palette.padText }]}>
+                    Input: {xinputMode ? 'Xbox 360 (XInput)' : 'Keyboard / Mouse'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={[styles.quickActionRow, { marginTop: 8 }]}>
+                <TouchableOpacity
                   style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
                   onPress={toggleOrientation}
                 >
@@ -1614,6 +1765,18 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
                 >
                   <Text style={[styles.quickActionText, { color: palette.padText }]}>
                     {labelMode === 0 ? 'Buttons' : labelMode === 1 ? 'Actions' : 'Keys'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                  onPress={() => {
+                    setIsDashboardOpen(false);
+                    setProfileStatusMsg(null);
+                    setIsProfileModalOpen(true);
+                  }}
+                >
+                  <Text style={[styles.quickActionText, { color: palette.padText }]}>
+                    📁 Profiles ({customProfiles.length})
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1841,6 +2004,125 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
                 <Text style={[styles.quickActionText, { color: '#fff' }]}>Send Text</Text>
               </TouchableOpacity>
             </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* ================= CUSTOM PROFILES MODAL ================= */}
+      <Modal
+        visible={isProfileModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsProfileModalOpen(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalBackdrop}
+          activeOpacity={1}
+          onPress={() => setIsProfileModalOpen(false)}
+        >
+          <TouchableOpacity
+            style={[styles.dashboardCard, { backgroundColor: palette.modalBg, borderColor: palette.padBorder }]}
+            activeOpacity={1}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: palette.padText }]}>Custom Profiles</Text>
+              <TouchableOpacity onPress={() => setIsProfileModalOpen(false)}>
+                <Text style={[styles.modalClose, { color: palette.mutedText }]}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: isLandscape ? 230 : 420 }} showsVerticalScrollIndicator={false}>
+              <Text style={[styles.sectionLabel, { color: palette.mutedText }]}>Save Current Layout</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                <TextInput
+                  style={[
+                    styles.quickInput,
+                    { flex: 1, color: palette.padText, backgroundColor: palette.tileBg, borderColor: palette.padBorder },
+                  ]}
+                  placeholder="Profile name (e.g. GTA V)"
+                  placeholderTextColor={palette.mutedText}
+                  value={newProfileName}
+                  onChangeText={setNewProfileName}
+                />
+                <TouchableOpacity
+                  style={[styles.quickActionBtn, { flex: 0, backgroundColor: accent.primary, borderColor: accent.primary }]}
+                  onPress={saveCurrentAsProfile}
+                >
+                  <Text style={[styles.quickActionText, { color: '#fff' }]}>Save</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={[styles.quickActionRow, { marginBottom: 12 }]}>
+                <TouchableOpacity
+                  style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                  onPress={exportCurrentProfile}
+                >
+                  <Text style={[styles.quickActionText, { color: palette.padText }]}>📤 Export JSON</Text>
+                </TouchableOpacity>
+              </View>
+
+              {customProfiles.length > 0 && (
+                <>
+                  <Text style={[styles.sectionLabel, { color: palette.mutedText }]}>Saved Profiles</Text>
+                  <View style={{ gap: 8, marginBottom: 12 }}>
+                    {customProfiles.map((prof) => (
+                      <View
+                        key={prof.id}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          backgroundColor: palette.tileBg,
+                          borderColor: palette.padBorder,
+                          borderWidth: 1,
+                          borderRadius: 10,
+                          paddingHorizontal: 12,
+                          paddingVertical: 8,
+                        }}
+                      >
+                        <TouchableOpacity style={{ flex: 1 }} onPress={() => applyProfile(prof)}>
+                          <Text style={{ color: palette.padText, fontWeight: '700', fontSize: 13 }}>
+                            {prof.name}
+                          </Text>
+                          <Text style={{ color: palette.mutedText, fontSize: 10.5 }}>
+                            {prof.preset.toUpperCase()} • Page {prof.subPage + 1}
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => deleteProfile(prof.id)} style={{ padding: 6 }}>
+                          <Text style={{ color: '#ef4444', fontWeight: '800', fontSize: 13 }}>✕</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </View>
+                </>
+              )}
+
+              <Text style={[styles.sectionLabel, { color: palette.mutedText }]}>Import Profile JSON</Text>
+              <TextInput
+                style={[
+                  styles.quickInput,
+                  { color: palette.padText, backgroundColor: palette.tileBg, borderColor: palette.padBorder, minHeight: 56 },
+                ]}
+                placeholder="Paste exported profile JSON here..."
+                placeholderTextColor={palette.mutedText}
+                value={importJsonText}
+                onChangeText={setImportJsonText}
+                multiline
+              />
+              <TouchableOpacity
+                style={[styles.quickActionBtn, { marginTop: 8, backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                onPress={importProfileFromJson}
+              >
+                <Text style={[styles.quickActionText, { color: accent.primary }]}>📥 Import &amp; Apply</Text>
+              </TouchableOpacity>
+
+              {profileStatusMsg && (
+                <Text style={[styles.tipText, { color: accent.primary, fontWeight: '700' }]}>
+                  {profileStatusMsg}
+                </Text>
+              )}
+            </ScrollView>
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>

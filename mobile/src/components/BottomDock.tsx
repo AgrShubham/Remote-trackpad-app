@@ -33,7 +33,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   };
 
   const renderIcon = (id: BottomNavTab, active: boolean) => {
-    const iconColor = active ? accentColor : tokens.textSecondary;
+    const iconColor = active ? (isDark ? '#ececef' : '#18181b') : tokens.textSecondary;
 
     if (id === 'remote') {
       return (
@@ -127,8 +127,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 isActive && [
                   styles.tabItemActive,
                   {
-                    backgroundColor: `${accentColor}18`,
-                    borderColor: tokens.borderSubtle,
+                    backgroundColor: isDark ? '#323236' : '#ececef',
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(24, 24, 27, 0.12)',
                   },
                 ],
               ]}
@@ -142,7 +142,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                   <View
                     style={[
                       styles.activeIndicatorDot,
-                      { backgroundColor: accentColor },
+                      { backgroundColor: isDark ? '#ececef' : '#18181b' },
                     ]}
                   />
                 )}

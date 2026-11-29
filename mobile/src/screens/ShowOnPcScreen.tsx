@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ScrollView,
   Share,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import { CyberTokens } from '../theme/cyberTokens';
@@ -25,6 +26,8 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
   accentColor: propAccentColor,
 }) => {
   const { isDark, tokens, accent } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
   const accentColor = propAccentColor || accent.primary;
   const isConnected = socketService.getStatus() === 'connected';
   const webPortalUrl = isConnected && serverIp
@@ -46,7 +49,13 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#1e1e20' : tokens.bgObsidian }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          isLandscape && { maxWidth: 680, width: '100%', alignSelf: 'center', paddingBottom: 116 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Top Header */}
         <View style={styles.header}>
           <Text style={[styles.headerTitle, { color: tokens.textWhite }]}>Show on PC</Text>

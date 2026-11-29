@@ -245,6 +245,46 @@ class SocketService {
     if (!this.socket || !this.socket.connected) return;
     this.socket.emit('gamepad_release_all');
   }
+
+  // ==================== Virtual Xbox 360 (XInput) ====================
+
+  public xinputButtonDown(button: string) {
+    if (!this.socket || !this.socket.connected) return;
+    this.socket.emit('xinput_button_down', { button });
+  }
+
+  public xinputButtonUp(button: string) {
+    if (!this.socket || !this.socket.connected) return;
+    this.socket.emit('xinput_button_up', { button });
+  }
+
+  public xinputStick(side: 'L' | 'R', x: number, y: number) {
+    if (udpInputService.sendXInputStick(side, x, y)) {
+      return;
+    }
+    if (!this.socket || !this.socket.connected) return;
+    this.socket.emit('xinput_stick', { side, x, y });
+  }
+
+  public xinputReleaseAll() {
+    if (!this.socket || !this.socket.connected) return;
+    this.socket.emit('xinput_release_all');
+  }
+
+  public queryXInputStatus(cb: (available: boolean) => void): () => void {
+    if (!this.socket || !this.socket.connected) {
+      cb(false);
+      return () => {};
+    }
+    const handler = (data: { available?: boolean }) => {
+      cb(Boolean(data?.available));
+    };
+    this.socket.on('xinput_status', handler);
+    this.socket.emit('get_xinput_status');
+    return () => {
+      this.socket?.off('xinput_status', handler);
+    };
+  }
 }
 
 export const socketService = new SocketService();
