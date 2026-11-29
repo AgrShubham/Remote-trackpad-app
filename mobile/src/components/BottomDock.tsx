@@ -110,10 +110,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           styles.dockCapsule,
           {
             backgroundColor: isDark
-              ? 'rgba(18, 20, 31, 0.94)'
+              ? 'rgba(30, 30, 34, 0.96)'
               : 'rgba(255, 255, 255, 0.96)',
-            borderColor: tokens.borderLight,
-            shadowOpacity: isDark ? 0.6 : 0.15,
+            borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.12)',
+            shadowOpacity: isDark ? 0.5 : 0.14,
           },
         ]}
       >

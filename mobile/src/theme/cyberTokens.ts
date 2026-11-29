@@ -1,10 +1,10 @@
 export const DarkTokens = {
-  // Backgrounds & Surfaces (Cyber Dark)
-  bgObsidian: '#07080b',
-  bgSurface: '#0d0f17',
-  cardBase: '#12141f',
-  cardElevated: '#171926',
-  cardHighlight: '#1f2336',
+  // Backgrounds & Surfaces (Matte Monochrome Dark)
+  bgObsidian: '#1e1e20',
+  bgSurface: '#242427',
+  cardBase: '#27272a',
+  cardElevated: '#323236',
+  cardHighlight: '#3f3f46',
 
   // Cyber Accents
   teal: '#14b8a6',
@@ -24,16 +24,16 @@ export const DarkTokens = {
   statusDisconnected: '#ef4444',
 
   // Borders & Glows
-  borderSubtle: 'rgba(255, 255, 255, 0.07)',
-  borderLight: 'rgba(255, 255, 255, 0.12)',
+  borderSubtle: 'rgba(255, 255, 255, 0.10)',
+  borderLight: 'rgba(255, 255, 255, 0.16)',
   borderTeal: 'rgba(20, 184, 166, 0.4)',
   glowTeal: 'rgba(20, 184, 166, 0.25)',
 
   // Text Hierarchy
-  textWhite: '#ffffff',
-  textSecondary: '#94a3b8',
-  textMuted: '#64748b',
-  textDim: '#475569',
+  textWhite: '#ececef',
+  textSecondary: '#a1a1aa',
+  textMuted: '#71717a',
+  textDim: '#52525b',
 
   // Tactile Grid / Dotted Canvas
   dotColor: 'rgba(255, 255, 255, 0.12)',
@@ -49,11 +49,11 @@ export const DarkTokens = {
 
 export const LightTokens = {
   // Backgrounds & Surfaces (Crisp Studio Light)
-  bgObsidian: '#f8fafc', // Crisp Slate 50 background
+  bgObsidian: '#f1f5f9',
   bgSurface: '#ffffff',
   cardBase: '#ffffff',
-  cardElevated: '#f1f5f9', // Slate 100
-  cardHighlight: '#e2e8f0', // Slate 200
+  cardElevated: '#f8fafc',
+  cardHighlight: '#e2e8f0',
 
   // Accents (Adjusted for high legibility on light background)
   teal: '#0d9488',

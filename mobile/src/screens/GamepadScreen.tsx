@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,92 +7,62 @@ import {
   Modal,
   PanResponder,
   Dimensions,
+  TextInput,
+  LayoutChangeEvent,
   ScrollView,
 } from 'react-native';
 import Orientation from 'react-native-orientation-locker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Svg, { Path, Rect, Circle, Defs, Pattern } from 'react-native-svg';
-import { socketService } from '../services/SocketService';
+import { socketService, ConnectionStatus } from '../services/SocketService';
 import { hapticsService } from '../services/HapticsService';
 import { useTheme } from '../theme/ThemeContext';
 import { ConcentricStick } from '../components/ConcentricStick';
 import { CloverDpad } from '../components/CloverDpad';
+import { MovableControl } from '../components/MovableControl';
 import { RebindModal, ButtonBinding } from '../components/RebindModal';
+import {
+  ControlPos,
+  LayoutMap,
+  getDefaultGamepadLayout,
+} from '../config/gamepadDefaultLayouts';
+import {
+  XboxControllerIcon,
+  CrosshairIcon,
+  SteeringWheelIcon,
+  MouseBasicIcon,
+  MissileFireIcon,
+  SprintIcon,
+  BoltIcon,
+  GasPedalIcon,
+  BrakePedalIcon,
+  HandbrakeIcon,
+  KeyboardMiniIcon,
+  VolumeIcon,
+} from '../components/GamepadIcons';
 
 const GAMEPAD_BINDINGS_KEY = '@remote_mouse_gp_bindings';
-const GAMEPAD_PRESET_KEY = '@remote_mouse_gp_preset';
+const GAMEPAD_PRESET_KEY = '@remote_mouse_gp_preset_v2';
+const GAMEPAD_PAGE_KEY = '@remote_mouse_gp_page_v2';
 const GAMEPAD_DEADZONE_KEY = '@remote_mouse_gp_deadzone';
 const GAMEPAD_SENSITIVITY_KEY = '@remote_mouse_gp_sensitivity';
 const GAMEPAD_AMB_MOUSE_ENABLED_KEY = '@remote_mouse_gp_amb_enabled';
 const GAMEPAD_AMB_MOUSE_SPEED_KEY = '@remote_mouse_gp_amb_speed';
+const GAMEPAD_CUSTOM_LAYOUTS_KEY = '@remote_mouse_gp_custom_layouts_v1';
 
-export type GamepadPreset =
-  | 'xbox'
-  | 'ps'
-  | 'fps'
-  | 'rpg'
-  | 'racing'
-  | 'arcade'
-  | 'retro';
+export type GamepadPreset = 'xbox' | 'combat' | 'racing' | 'basic';
 
 interface PresetMeta {
   id: GamepadPreset;
   title: string;
-  icon: string;
-  badge: string;
-  description: string;
+  subtitle: string;
+  pages: number;
 }
 
-const GAMEPAD_PRESETS: PresetMeta[] = [
-  {
-    id: 'xbox',
-    title: 'Xbox Pro',
-    icon: '🎮',
-    badge: 'Asymmetric',
-    description: 'High left stick, low D-pad, ABXY diamond, low right stick. Standard PC gaming.',
-  },
-  {
-    id: 'ps',
-    title: 'DualSense Pro',
-    icon: '🕹️',
-    badge: 'Symmetric',
-    description: 'High D-pad, low left stick, ABXY diamond, low right stick.',
-  },
-  {
-    id: 'fps',
-    title: 'FPS Shooter',
-    icon: '🎯',
-    badge: 'Trackpad Aim',
-    description: 'Left stick WASD movement + dedicated precision trackpad surface for camera aiming.',
-  },
-  {
-    id: 'rpg',
-    title: 'Action RPG',
-    icon: '⚔️',
-    badge: 'Souls-like',
-    description: 'Giant Dodge/Sprint key, quick item D-pad, light/heavy attack triggers & lock-on.',
-  },
-  {
-    id: 'racing',
-    title: 'Racing & Drive',
-    icon: '🏎️',
-    badge: 'Smooth Sliders',
-    description: 'Horizontal steering rocker + vertical progressive throttle and brake triggers.',
-  },
-  {
-    id: 'arcade',
-    title: 'Arcade Fight',
-    icon: '🥋',
-    badge: '6-Button',
-    description: '8-way directional cross + 6-button curved matrix (LP, MP, HP, LK, MK, HK).',
-  },
-  {
-    id: 'retro',
-    title: 'Retro Classic',
-    icon: '👾',
-    badge: 'NES / SNES',
-    description: 'Clean cross D-pad + classic 4-button action cluster.',
-  },
+const BUILTIN_PRESETS: PresetMeta[] = [
+  { id: 'xbox', title: 'Xbox', subtitle: 'Asymmetric & Symmetric', pages: 2 },
+  { id: 'combat', title: 'Combat', subtitle: 'FPS & Action Aim', pages: 1 },
+  { id: 'racing', title: 'Racing', subtitle: 'Stick & Arrow Steer', pages: 2 },
+  { id: 'basic', title: 'Basic', subtitle: 'Trackpad & Media', pages: 3 },
 ];
 
 const DEFAULT_BINDINGS: Record<string, ButtonBinding> = {
@@ -113,40 +83,54 @@ const DEFAULT_BINDINGS: Record<string, ButtonBinding> = {
 interface GamepadScreenProps {
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  onBackToDashboard?: () => void;
 }
 
 export const GamepadScreen: React.FC<GamepadScreenProps> = ({
   isFullscreen,
   onToggleFullscreen,
+  onBackToDashboard,
 }) => {
-  const { isDark, tokens } = useTheme();
+  const { isDark, accent } = useTheme();
   const [preset, setPreset] = useState<GamepadPreset>('xbox');
-  const [isPresetModalVisible, setIsPresetModalVisible] = useState<boolean>(false);
-  const [labelMode, setLabelMode] = useState<0 | 1 | 2>(0); // 0: Buttons, 1: Actions, 2: Keys
+  const [subPage, setSubPage] = useState<number>(0);
+  const [labelMode, setLabelMode] = useState<0 | 1 | 2>(0);
   const [bindings, setBindings] = useState<Record<string, ButtonBinding>>(DEFAULT_BINDINGS);
-  const [activeButton, setActiveButton] = useState<string | null>(null);
+  const [activeIds, setActiveIds] = useState<Record<string, boolean>>({});
+  const [connStatus, setConnStatus] = useState<ConnectionStatus>(socketService.getStatus());
 
-  // Orientation State Machine (Defaults to current orientation; does NOT force rotation on mount)
+  const [editMode, setEditMode] = useState(false);
+  const editModeRef = useRef(false);
+  editModeRef.current = editMode;
+
+  const [stageSize, setStageSize] = useState<{ width: number; height: number }>(() => {
+    const win = Dimensions.get('window');
+    return { width: Math.max(300, win.width - 24), height: Math.max(240, win.height - 150) };
+  });
+
+  const [savedLayouts, setSavedLayouts] = useState<Record<string, LayoutMap>>({});
+  const [draftLayout, setDraftLayout] = useState<LayoutMap | null>(null);
+
+  const [isDashboardOpen, setIsDashboardOpen] = useState(false);
+  const [isTuningOpen, setIsTuningOpen] = useState(false);
+  const [isQuickTextOpen, setIsQuickTextOpen] = useState(false);
+  const [quickText, setQuickText] = useState('');
+
   const [isLandscape, setIsLandscape] = useState<boolean>(() => {
     const { width, height } = Dimensions.get('window');
     return width > height;
   });
 
-  // Thumbstick Tuning States
   const [deadzone, setDeadzone] = useState<number>(0.12);
   const [stickSensitivity, setStickSensitivity] = useState<number>(1.0);
-  const [isTuningModalVisible, setIsTuningModalVisible] = useState<boolean>(false);
-
-  // Ambient Touchpad Mouse Engine Configuration
   const [ambientMouseEnabled, setAmbientMouseEnabled] = useState<boolean>(true);
   const [ambientMouseSpeed, setAmbientMouseSpeed] = useState<number>(1.4);
 
   const [rebindTarget, setRebindTarget] = useState<ButtonBinding | null>(null);
   const [rebindModalVisible, setRebindModalVisible] = useState(false);
-
   const longPressTimer = useRef<any>(null);
 
-  // Tuning Slider measurement refs
+  // Slider measurement refs
   const deadzoneTrackRef = useRef<View>(null);
   const deadzoneWidthRef = useRef<number>(200);
   const deadzonePageXRef = useRef<number>(0);
@@ -159,126 +143,102 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
   const ambSpeedWidthRef = useRef<number>(200);
   const ambSpeedPageXRef = useRef<number>(0);
 
-  // ================= AMBIENT TOUCHPAD MOUSE ENGINE =================
-  const ambLastTouchX = useRef<number>(0);
-  const ambLastTouchY = useRef<number>(0);
-  const ambTouchStartTime = useRef<number>(0);
-  const ambTouchStartX = useRef<number>(0);
-  const ambTouchStartY = useRef<number>(0);
-  const ambMaxTouches = useRef<number>(0);
-  const ambPrevTouchCount = useRef<number>(0);
-  const ambLastScrollY = useRef<number>(0);
-  const ambIsScrolling = useRef<boolean>(false);
+  // ================= AMBIENT BACKGROUND TOUCHPAD =================
+  const ambLastX = useRef(0);
+  const ambLastY = useRef(0);
+  const ambStartTime = useRef(0);
+  const ambStartX = useRef(0);
+  const ambStartY = useRef(0);
+  const ambMaxTouches = useRef(0);
+  const ambPrevTouches = useRef(0);
+  const ambLastScrollY = useRef(0);
+  const ambIsScrolling = useRef(false);
 
-  const ambientMouseSpeedRef = useRef<number>(ambientMouseSpeed);
-  ambientMouseSpeedRef.current = ambientMouseSpeed;
-
-  const ambientMouseEnabledRef = useRef<boolean>(ambientMouseEnabled);
-  ambientMouseEnabledRef.current = ambientMouseEnabled;
+  const ambSpeedRef = useRef(ambientMouseSpeed);
+  ambSpeedRef.current = ambientMouseSpeed;
+  const ambEnabledRef = useRef(ambientMouseEnabled);
+  ambEnabledRef.current = ambientMouseEnabled;
 
   const ambientPanResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => ambientMouseEnabledRef.current,
-      onMoveShouldSetPanResponder: () => ambientMouseEnabledRef.current,
-      onStartShouldSetPanResponderCapture: () => false,
-      onMoveShouldSetPanResponderCapture: () => false,
+      onStartShouldSetPanResponder: () => !editModeRef.current && ambEnabledRef.current,
+      onMoveShouldSetPanResponder: () => !editModeRef.current && ambEnabledRef.current,
+      onPanResponderTerminationRequest: () => true,
 
       onPanResponderGrant: (evt) => {
-        const now = Date.now();
         const touches = evt.nativeEvent.touches;
-        const numTouches = touches.length;
-
-        ambMaxTouches.current = numTouches;
-        ambPrevTouchCount.current = numTouches;
+        const count = touches.length;
+        ambMaxTouches.current = count;
+        ambPrevTouches.current = count;
         ambIsScrolling.current = false;
-        ambTouchStartTime.current = now;
+        ambStartTime.current = Date.now();
 
-        if (numTouches === 1) {
-          const x = touches[0].pageX;
-          const y = touches[0].pageY;
-          ambTouchStartX.current = x;
-          ambTouchStartY.current = y;
-          ambLastTouchX.current = x;
-          ambLastTouchY.current = y;
-        } else if (numTouches === 2) {
-          const avgY = (touches[0].pageY + touches[1].pageY) / 2;
-          ambLastScrollY.current = avgY;
+        if (count === 1) {
+          ambStartX.current = touches[0].pageX;
+          ambStartY.current = touches[0].pageY;
+          ambLastX.current = touches[0].pageX;
+          ambLastY.current = touches[0].pageY;
+        } else if (count === 2) {
+          ambLastScrollY.current = (touches[0].pageY + touches[1].pageY) / 2;
         }
       },
 
       onPanResponderMove: (evt) => {
+        if (editModeRef.current) return;
         const touches = evt.nativeEvent.touches;
-        const numTouches = touches.length;
+        const count = touches.length;
+        if (count > ambMaxTouches.current) ambMaxTouches.current = count;
 
-        if (numTouches > ambMaxTouches.current) {
-          ambMaxTouches.current = numTouches;
-        }
-
-        if (numTouches !== ambPrevTouchCount.current) {
-          ambPrevTouchCount.current = numTouches;
-          if (numTouches === 1) {
-            ambLastTouchX.current = touches[0].pageX;
-            ambLastTouchY.current = touches[0].pageY;
-          } else if (numTouches === 2) {
+        if (count !== ambPrevTouches.current) {
+          ambPrevTouches.current = count;
+          if (count === 1) {
+            ambLastX.current = touches[0].pageX;
+            ambLastY.current = touches[0].pageY;
+          } else if (count === 2) {
             ambLastScrollY.current = (touches[0].pageY + touches[1].pageY) / 2;
           }
           return;
         }
 
-        // Two-Finger Ambient Scrolling
-        if (numTouches === 2) {
+        if (count === 2) {
           const avgY = (touches[0].pageY + touches[1].pageY) / 2;
-          const deltaY = ambLastScrollY.current - avgY;
+          const dy = ambLastScrollY.current - avgY;
           ambLastScrollY.current = avgY;
-          if (Math.abs(deltaY) > 0.4) {
+          if (Math.abs(dy) > 0.4) {
             ambIsScrolling.current = true;
-            socketService.scroll(0, deltaY * 1.8);
+            socketService.scroll(0, dy * 1.8);
           }
           return;
         }
 
-        // Single-Finger Ambient Cursor Move
-        if (numTouches === 1) {
+        if (count === 1) {
           const x = touches[0].pageX;
           const y = touches[0].pageY;
-          const rawDx = x - ambLastTouchX.current;
-          const rawDy = y - ambLastTouchY.current;
-          ambLastTouchX.current = x;
-          ambLastTouchY.current = y;
+          const rawDx = x - ambLastX.current;
+          const rawDy = y - ambLastY.current;
+          ambLastX.current = x;
+          ambLastY.current = y;
 
           if (Math.abs(rawDx) > 0.1 || Math.abs(rawDy) > 0.1) {
             const dist = Math.sqrt(rawDx * rawDx + rawDy * rawDy);
-            let factor = 1.0;
-            if (dist > 6.0) factor = 2.2;
-            else if (dist > 1.5) factor = 1.4;
-
-            socketService.move(
-              rawDx * factor * ambientMouseSpeedRef.current,
-              rawDy * factor * ambientMouseSpeedRef.current
-            );
+            const accel = dist > 6 ? 2.1 : dist > 1.5 ? 1.35 : 1.0;
+            socketService.move(rawDx * accel * ambSpeedRef.current, rawDy * accel * ambSpeedRef.current);
           }
         }
       },
 
       onPanResponderRelease: (evt) => {
-        const now = Date.now();
-        const duration = now - ambTouchStartTime.current;
-        const highestTouchCount = ambMaxTouches.current;
-
-        // Two-Finger Tap -> Right Click
-        if (highestTouchCount === 2 && !ambIsScrolling.current && duration < 320) {
+        if (editModeRef.current) return;
+        const duration = Date.now() - ambStartTime.current;
+        if (ambMaxTouches.current === 2 && !ambIsScrolling.current && duration < 320) {
           socketService.click('right');
           hapticsService.light();
           return;
         }
-
-        // Single-Finger Tap -> Left Click
-        if (highestTouchCount === 1) {
-          const totalDx = Math.abs(evt.nativeEvent.pageX - ambTouchStartX.current);
-          const totalDy = Math.abs(evt.nativeEvent.pageY - ambTouchStartY.current);
-          const totalDist = Math.sqrt(totalDx * totalDx + totalDy * totalDy);
-
-          if (totalDist < 10 && duration < 280) {
+        if (ambMaxTouches.current === 1) {
+          const dx = Math.abs(evt.nativeEvent.pageX - ambStartX.current);
+          const dy = Math.abs(evt.nativeEvent.pageY - ambStartY.current);
+          if (Math.sqrt(dx * dx + dy * dy) < 10 && duration < 260) {
             socketService.click('left');
             hapticsService.light();
           }
@@ -287,16 +247,56 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
     })
   ).current;
 
-  // ================= LIFECYCLE & STORAGE =================
-  useEffect(() => {
-    const subscription = Dimensions.addEventListener('change', ({ window }) => {
-      setIsLandscape(window.width > window.height);
+  // Dedicated Scroll Strip PanResponder (vertical & horizontal)
+  const scrollLastPos = useRef(0);
+  const createScrollStripResponder = (axis: 'vertical' | 'horizontal') =>
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => !editModeRef.current,
+      onStartShouldSetPanResponderCapture: () => !editModeRef.current,
+      onMoveShouldSetPanResponder: () => !editModeRef.current,
+      onMoveShouldSetPanResponderCapture: () => !editModeRef.current,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (evt) => {
+        scrollLastPos.current = axis === 'vertical' ? evt.nativeEvent.pageY : evt.nativeEvent.pageX;
+        hapticsService.light();
+      },
+      onPanResponderMove: (evt) => {
+        const current = axis === 'vertical' ? evt.nativeEvent.pageY : evt.nativeEvent.pageX;
+        const delta = scrollLastPos.current - current;
+        scrollLastPos.current = current;
+        if (Math.abs(delta) > 0.5) {
+          if (axis === 'vertical') {
+            socketService.scroll(0, delta * 1.5);
+          } else {
+            socketService.scroll(delta * 1.5, 0);
+          }
+        }
+      },
     });
 
+  const verticalScrollPan = useRef(createScrollStripResponder('vertical')).current;
+  const horizontalScrollPan = useRef(createScrollStripResponder('horizontal')).current;
+
+  // ================= LIFECYCLE =================
+  useEffect(() => {
+    // Default to Landscape when entering Gamepad
+    try {
+      Orientation.lockToLandscape();
+      setIsLandscape(true);
+    } catch (e) {}
+
+    const dimSub = Dimensions.addEventListener('change', ({ window }) => {
+      setIsLandscape(window.width > window.height);
+    });
+    const sockSub = socketService.subscribe((status) => {
+      setConnStatus(status);
+    });
     loadSavedSettings();
 
     return () => {
-      subscription?.remove();
+      dimSub?.remove();
+      sockSub();
+      if (longPressTimer.current) clearTimeout(longPressTimer.current);
       socketService.gamepadReleaseAll();
       try {
         Orientation.lockToPortrait();
@@ -304,7 +304,118 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
     };
   }, []);
 
+  const loadSavedSettings = async () => {
+    try {
+      const [b, p, pg, dz, sens, ambEn, ambSp, layoutsJson] = await Promise.all([
+        AsyncStorage.getItem(GAMEPAD_BINDINGS_KEY),
+        AsyncStorage.getItem(GAMEPAD_PRESET_KEY),
+        AsyncStorage.getItem(GAMEPAD_PAGE_KEY),
+        AsyncStorage.getItem(GAMEPAD_DEADZONE_KEY),
+        AsyncStorage.getItem(GAMEPAD_SENSITIVITY_KEY),
+        AsyncStorage.getItem(GAMEPAD_AMB_MOUSE_ENABLED_KEY),
+        AsyncStorage.getItem(GAMEPAD_AMB_MOUSE_SPEED_KEY),
+        AsyncStorage.getItem(GAMEPAD_CUSTOM_LAYOUTS_KEY),
+      ]);
+      if (b) setBindings(JSON.parse(b));
+      if (p && ['xbox', 'combat', 'racing', 'basic'].includes(p)) {
+        setPreset(p as GamepadPreset);
+      }
+      if (pg) setSubPage(parseInt(pg, 10) || 0);
+      if (dz) setDeadzone(parseFloat(dz));
+      if (sens) setStickSensitivity(parseFloat(sens));
+      if (ambEn !== null) setAmbientMouseEnabled(ambEn === 'true');
+      if (ambSp) setAmbientMouseSpeed(parseFloat(ambSp));
+      if (layoutsJson) setSavedLayouts(JSON.parse(layoutsJson));
+    } catch (e) {}
+  };
+
+  // ================= CUSTOM LAYOUT STATE =================
+  const layoutKey = `${preset}_${subPage}_${stageSize.width > stageSize.height ? 'land' : 'port'}`;
+
+  const defaultLayout = useMemo(
+    () => getDefaultGamepadLayout(preset, subPage, stageSize.width, stageSize.height),
+    [preset, subPage, stageSize.width, stageSize.height]
+  );
+
+  const activeLayout: LayoutMap = useMemo(() => {
+    const base = defaultLayout;
+    const source = editMode && draftLayout ? draftLayout : savedLayouts[layoutKey];
+    if (!source) return base;
+    const merged: LayoutMap = { ...base };
+    Object.keys(base).forEach((id) => {
+      if (source[id]) {
+        merged[id] = {
+          x: Math.max(0, Math.min(stageSize.width - 40, source[id].x)),
+          y: Math.max(0, Math.min(stageSize.height - 40, source[id].y)),
+        };
+      }
+    });
+    return merged;
+  }, [defaultLayout, editMode, draftLayout, savedLayouts, layoutKey, stageSize]);
+
+  const enterEditMode = () => {
+    socketService.gamepadReleaseAll();
+    setActiveIds({});
+    setDraftLayout({ ...activeLayout });
+    setEditMode(true);
+    hapticsService.medium();
+  };
+
+  const handleControlPositionChange = (id: string, nextX: number, nextY: number) => {
+    setDraftLayout((prev) => ({
+      ...(prev || activeLayout),
+      [id]: { x: nextX, y: nextY },
+    }));
+  };
+
+  const saveEditLayout = async () => {
+    const toSave = draftLayout || activeLayout;
+    const updated = {
+      ...savedLayouts,
+      [layoutKey]: toSave,
+    };
+    setSavedLayouts(updated);
+    setDraftLayout(null);
+    setEditMode(false);
+    hapticsService.medium();
+    try {
+      await AsyncStorage.setItem(GAMEPAD_CUSTOM_LAYOUTS_KEY, JSON.stringify(updated));
+    } catch (e) {}
+  };
+
+  const resetCurrentLayout = async () => {
+    setDraftLayout({ ...defaultLayout });
+    const updated = { ...savedLayouts };
+    delete updated[layoutKey];
+    setSavedLayouts(updated);
+    hapticsService.light();
+    try {
+      await AsyncStorage.setItem(GAMEPAD_CUSTOM_LAYOUTS_KEY, JSON.stringify(updated));
+    } catch (e) {}
+  };
+
+  const selectPreset = (nextPreset: GamepadPreset) => {
+    if (editMode) setEditMode(false);
+    setDraftLayout(null);
+    setPreset(nextPreset);
+    setSubPage(0);
+    setIsDashboardOpen(false);
+    AsyncStorage.setItem(GAMEPAD_PRESET_KEY, nextPreset).catch(() => {});
+    AsyncStorage.setItem(GAMEPAD_PAGE_KEY, '0').catch(() => {});
+    hapticsService.light();
+  };
+
+  const selectSubPage = (idx: number) => {
+    if (editMode) setEditMode(false);
+    setDraftLayout(null);
+    setSubPage(idx);
+    AsyncStorage.setItem(GAMEPAD_PAGE_KEY, String(idx)).catch(() => {});
+    hapticsService.light();
+  };
+
   const toggleOrientation = () => {
+    if (editMode) setEditMode(false);
+    setDraftLayout(null);
     hapticsService.light();
     if (isLandscape) {
       try {
@@ -319,48 +430,16 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
     }
   };
 
-  const loadSavedSettings = async () => {
-    try {
-      const [savedBindings, savedPreset, savedDeadzone, savedSens, savedAmbEnabled, savedAmbSpeed] = await Promise.all([
-        AsyncStorage.getItem(GAMEPAD_BINDINGS_KEY),
-        AsyncStorage.getItem(GAMEPAD_PRESET_KEY),
-        AsyncStorage.getItem(GAMEPAD_DEADZONE_KEY),
-        AsyncStorage.getItem(GAMEPAD_SENSITIVITY_KEY),
-        AsyncStorage.getItem(GAMEPAD_AMB_MOUSE_ENABLED_KEY),
-        AsyncStorage.getItem(GAMEPAD_AMB_MOUSE_SPEED_KEY),
-      ]);
-
-      if (savedBindings) setBindings(JSON.parse(savedBindings));
-      if (savedPreset) setPreset(savedPreset as GamepadPreset);
-      if (savedDeadzone) setDeadzone(parseFloat(savedDeadzone));
-      if (savedSens) setStickSensitivity(parseFloat(savedSens));
-      if (savedAmbEnabled !== null) setAmbientMouseEnabled(savedAmbEnabled === 'true');
-      if (savedAmbSpeed) setAmbientMouseSpeed(parseFloat(savedAmbSpeed));
-    } catch (e) {}
-  };
-
-  const handleSelectPreset = (p: GamepadPreset) => {
-    setPreset(p);
-    AsyncStorage.setItem(GAMEPAD_PRESET_KEY, p).catch(() => {});
-    setIsPresetModalVisible(false);
-    hapticsService.light();
-  };
-
   const saveBinding = async (id: string, newLabel: string, newKey: string) => {
+    const base = bindings[id] || DEFAULT_BINDINGS[id];
     const updated = {
       ...bindings,
-      [id]: { id, label: newLabel || bindings[id].label, key: newKey || bindings[id].key },
+      [id]: { id, label: newLabel || base.label, key: newKey || base.key },
     };
     setBindings(updated);
     try {
       await AsyncStorage.setItem(GAMEPAD_BINDINGS_KEY, JSON.stringify(updated));
     } catch (e) {}
-  };
-
-  const cycleLabelMode = () => {
-    const next = ((labelMode + 1) % 3) as 0 | 1 | 2;
-    setLabelMode(next);
-    hapticsService.light();
   };
 
   const getButtonText = (id: string): string => {
@@ -371,738 +450,1406 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
     return b.key.toUpperCase();
   };
 
-  const handleButtonPressIn = (id: string, isTrigger = false, isBumper = false) => {
-    setActiveButton(id);
+  const setPressed = (id: string, pressed: boolean) => {
+    setActiveIds((prev) => (prev[id] === pressed ? prev : { ...prev, [id]: pressed }));
+  };
+
+  const pressBoundIn = (id: string, kind: 'btn' | 'trigger' | 'bumper' = 'btn') => {
+    if (editModeRef.current) return;
+    setPressed(id, true);
     const b = bindings[id] || DEFAULT_BINDINGS[id];
     if (b) socketService.gamepadButtonDown(b.key);
-
-    if (isTrigger) hapticsService.gamepadTrigger();
-    else if (isBumper) hapticsService.gamepadBumper();
+    if (kind === 'trigger') hapticsService.gamepadTrigger();
+    else if (kind === 'bumper') hapticsService.gamepadBumper();
     else hapticsService.gamepadButton();
 
+    if (longPressTimer.current) clearTimeout(longPressTimer.current);
     longPressTimer.current = setTimeout(() => {
-      if (b) {
+      if (b && !editModeRef.current) {
         setRebindTarget(b);
         setRebindModalVisible(true);
       }
     }, 750);
   };
 
-  const handleButtonPressOut = (id: string) => {
+  const pressBoundOut = (id: string) => {
     if (longPressTimer.current) {
       clearTimeout(longPressTimer.current);
       longPressTimer.current = null;
     }
-    setActiveButton(null);
+    setPressed(id, false);
+    if (editModeRef.current) return;
     const b = bindings[id] || DEFAULT_BINDINGS[id];
     if (b) socketService.gamepadButtonUp(b.key);
   };
 
-  // Direct Key Pulse/Hold Helper for Preset Custom Actions
-  const handleKeyDirectIn = (key: string, isClick = false) => {
-    if (isClick) {
-      socketService.key(key, 'tap');
+  const pressDirectIn = (uid: string, inputCode: string, tapOnly = false) => {
+    if (editModeRef.current) return;
+    setPressed(uid, true);
+    if (tapOnly) {
+      socketService.gamepadButtonDown(inputCode);
+      setTimeout(() => socketService.gamepadButtonUp(inputCode), 45);
     } else {
-      socketService.key(key, 'press');
+      socketService.gamepadButtonDown(inputCode);
     }
     hapticsService.gamepadButton();
   };
 
-  const handleKeyDirectOut = (key: string) => {
-    socketService.key(key, 'release');
+  const pressDirectOut = (uid: string, inputCode: string, tapOnly = false) => {
+    setPressed(uid, false);
+    if (editModeRef.current) return;
+    if (!tapOnly) {
+      socketService.gamepadButtonUp(inputCode);
+    }
   };
 
-  // ================= SLIDER PAN RESPONDERS =================
+  // ================= SLIDER HANDLERS =================
   const updateDeadzoneFromPageX = (pageX: number) => {
-    const width = deadzoneWidthRef.current || 200;
-    const x = pageX - deadzonePageXRef.current;
-    const fraction = Math.max(0, Math.min(1, x / width));
-    const val = parseFloat((0.05 + fraction * 0.25).toFixed(2));
+    const frac = Math.max(0, Math.min(1, (pageX - deadzonePageXRef.current) / (deadzoneWidthRef.current || 200)));
+    const val = parseFloat((0.05 + frac * 0.25).toFixed(2));
     setDeadzone(val);
     AsyncStorage.setItem(GAMEPAD_DEADZONE_KEY, val.toString()).catch(() => {});
   };
-
-  const deadzonePanResponder = useRef(
+  const deadzonePan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (evt) => {
-        updateDeadzoneFromPageX(evt.nativeEvent.pageX);
+      onPanResponderGrant: (e) => {
+        updateDeadzoneFromPageX(e.nativeEvent.pageX);
         hapticsService.light();
       },
-      onPanResponderMove: (evt) => {
-        updateDeadzoneFromPageX(evt.nativeEvent.pageX);
-      },
+      onPanResponderMove: (e) => updateDeadzoneFromPageX(e.nativeEvent.pageX),
     })
   ).current;
 
   const updateSensFromPageX = (pageX: number) => {
-    const width = sensWidthRef.current || 200;
-    const x = pageX - sensPageXRef.current;
-    const fraction = Math.max(0, Math.min(1, x / width));
-    const val = parseFloat((0.5 + fraction * 2.0).toFixed(1));
+    const frac = Math.max(0, Math.min(1, (pageX - sensPageXRef.current) / (sensWidthRef.current || 200)));
+    const val = parseFloat((0.5 + frac * 2.0).toFixed(1));
     setStickSensitivity(val);
     AsyncStorage.setItem(GAMEPAD_SENSITIVITY_KEY, val.toString()).catch(() => {});
   };
-
-  const sensPanResponder = useRef(
+  const sensPan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (evt) => {
-        updateSensFromPageX(evt.nativeEvent.pageX);
+      onPanResponderGrant: (e) => {
+        updateSensFromPageX(e.nativeEvent.pageX);
         hapticsService.light();
       },
-      onPanResponderMove: (evt) => {
-        updateSensFromPageX(evt.nativeEvent.pageX);
-      },
+      onPanResponderMove: (e) => updateSensFromPageX(e.nativeEvent.pageX),
     })
   ).current;
 
   const updateAmbSpeedFromPageX = (pageX: number) => {
-    const width = ambSpeedWidthRef.current || 200;
-    const x = pageX - ambSpeedPageXRef.current;
-    const fraction = Math.max(0, Math.min(1, x / width));
-    const val = parseFloat((0.5 + fraction * 2.5).toFixed(1));
+    const frac = Math.max(0, Math.min(1, (pageX - ambSpeedPageXRef.current) / (ambSpeedWidthRef.current || 200)));
+    const val = parseFloat((0.5 + frac * 2.5).toFixed(1));
     setAmbientMouseSpeed(val);
     AsyncStorage.setItem(GAMEPAD_AMB_MOUSE_SPEED_KEY, val.toString()).catch(() => {});
   };
-
-  const ambSpeedPanResponder = useRef(
+  const ambSpeedPan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (evt) => {
-        updateAmbSpeedFromPageX(evt.nativeEvent.pageX);
+      onPanResponderGrant: (e) => {
+        updateAmbSpeedFromPageX(e.nativeEvent.pageX);
         hapticsService.light();
       },
-      onPanResponderMove: (evt) => {
-        updateAmbSpeedFromPageX(evt.nativeEvent.pageX);
-      },
+      onPanResponderMove: (e) => updateAmbSpeedFromPageX(e.nativeEvent.pageX),
     })
   ).current;
 
-  // ================= CLUSTER RENDERERS =================
-  const renderABXYCluster = () => (
-    <View style={styles.diamondGrid}>
-      <TouchableOpacity
-        style={[styles.jewelBtn, styles.btnY, activeButton === 'Y' && styles.btnYActive]}
-        onPressIn={() => handleButtonPressIn('Y')}
-        onPressOut={() => handleButtonPressOut('Y')}
-        activeOpacity={1}
+  // ================= THEME-AWARE PALETTE =================
+  const palette = useMemo(
+    () => ({
+      canvasBg: isDark ? '#1e1e20' : '#f1f5f9',
+      padBg: isDark ? 'rgba(72, 72, 76, 0.85)' : '#ffffff',
+      padBorder: isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(15, 23, 42, 0.16)',
+      padActiveBg: accent.primary,
+      padText: isDark ? '#ececef' : '#0f172a',
+      pillBg: isDark ? 'rgba(54, 54, 58, 0.92)' : '#ffffff',
+      mutedText: isDark ? '#a1a1aa' : '#64748b',
+      modalBg: isDark ? '#18181b' : '#ffffff',
+      tileBg: isDark ? '#27272a' : '#f8fafc',
+    }),
+    [isDark, accent.primary]
+  );
+
+  const matteBtnStyle = (id: string, diameter = 52) => [
+    styles.matteCircle,
+    {
+      width: diameter,
+      height: diameter,
+      borderRadius: diameter / 2,
+      backgroundColor: activeIds[id] ? palette.padActiveBg : palette.padBg,
+      borderColor: activeIds[id] ? '#ffffff' : palette.padBorder,
+    },
+  ];
+
+  // Helper to wrap any control in MovableControl
+  const wrapMovable = (id: string, node: React.ReactNode) => {
+    const pos: ControlPos = activeLayout[id] || { x: 16, y: 16 };
+    return (
+      <MovableControl
+        key={`${layoutKey}_${id}`}
+        id={id}
+        editMode={editMode}
+        x={pos.x}
+        y={pos.y}
+        stageWidth={stageSize.width}
+        stageHeight={stageSize.height}
+        accentColor={accent.primary}
+        onPositionChange={handleControlPositionChange}
       >
-        <Text style={[styles.jewelBtnText, styles.textY]}>{getButtonText('Y')}</Text>
-      </TouchableOpacity>
+        {node}
+      </MovableControl>
+    );
+  };
 
-      <View style={styles.diamondMidRow}>
-        <TouchableOpacity
-          style={[styles.jewelBtn, styles.btnX, activeButton === 'X' && styles.btnXActive]}
-          onPressIn={() => handleButtonPressIn('X')}
-          onPressOut={() => handleButtonPressOut('X')}
-          activeOpacity={1}
-        >
-          <Text style={[styles.jewelBtnText, styles.textX]}>{getButtonText('X')}</Text>
-        </TouchableOpacity>
+  // ================= PRESET RENDERERS (ALL MOVABLE!) =================
+  const renderControls = () => {
+    const stickSize = isLandscape ? 114 : 104;
+    const dpadSize = isLandscape ? 110 : 100;
+    const abxyBtn = isLandscape ? 44 : 40;
 
-        <TouchableOpacity
-          style={[styles.jewelBtn, styles.btnB, activeButton === 'B' && styles.btnBActive]}
-          onPressIn={() => handleButtonPressIn('B')}
-          onPressOut={() => handleButtonPressOut('B')}
-          activeOpacity={1}
-        >
-          <Text style={[styles.jewelBtnText, styles.textB]}>{getButtonText('B')}</Text>
-        </TouchableOpacity>
-      </View>
-
-      <TouchableOpacity
-        style={[styles.jewelBtn, styles.btnA, activeButton === 'A' && styles.btnAActive]}
-        onPressIn={() => handleButtonPressIn('A')}
-        onPressOut={() => handleButtonPressOut('A')}
-        activeOpacity={1}
-      >
-        <Text style={[styles.jewelBtnText, styles.textA]}>{getButtonText('A')}</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  // Arcade 6-Button Matrix
-  const renderArcadeCluster = () => (
-    <View style={styles.arcadeGrid}>
-      <View style={styles.arcadeRow}>
-        <TouchableOpacity style={styles.arcadeBtn} onPressIn={() => handleKeyDirectIn('u')} onPressOut={() => handleKeyDirectOut('u')}>
-          <Text style={styles.arcadeBtnText}>LP</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.arcadeBtn} onPressIn={() => handleKeyDirectIn('i')} onPressOut={() => handleKeyDirectOut('i')}>
-          <Text style={styles.arcadeBtnText}>MP</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.arcadeBtn, styles.arcadeBtnHeavy]} onPressIn={() => handleKeyDirectIn('o')} onPressOut={() => handleKeyDirectOut('o')}>
-          <Text style={styles.arcadeBtnText}>HP</Text>
-        </TouchableOpacity>
-      </View>
-      <View style={styles.arcadeRow}>
-        <TouchableOpacity style={styles.arcadeBtn} onPressIn={() => handleKeyDirectIn('j')} onPressOut={() => handleKeyDirectOut('j')}>
-          <Text style={styles.arcadeBtnText}>LK</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.arcadeBtn} onPressIn={() => handleKeyDirectIn('k')} onPressOut={() => handleKeyDirectOut('k')}>
-          <Text style={styles.arcadeBtnText}>MK</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.arcadeBtn, styles.arcadeBtnHeavy]} onPressIn={() => handleKeyDirectIn('l')} onPressOut={() => handleKeyDirectOut('l')}>
-          <Text style={styles.arcadeBtnText}>HK</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-
-  // FPS Dedicated Aiming Trackpad
-  const renderFpsAimSurface = () => (
-    <View style={styles.fpsAimContainer}>
-      <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
-        <Svg width="100%" height="100%">
-          <Defs>
-            <Pattern id="fps-aim-dots" width="14" height="14" patternUnits="userSpaceOnUse">
-              <Circle cx="7" cy="7" r="1.0" fill="rgba(96, 165, 250, 0.12)" />
-            </Pattern>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#fps-aim-dots)" />
-        </Svg>
-      </View>
-      <View style={styles.fpsReticle}>
-        <Text style={styles.fpsReticleText}>🎯 1:1 Trackpad Aim Area</Text>
-      </View>
-      <View style={styles.fpsActionStrip}>
-        <TouchableOpacity style={styles.fpsActionBtn} onPressIn={() => handleKeyDirectIn('space', true)}>
-          <Text style={styles.fpsActionText}>Jump ⎵</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.fpsActionBtn} onPressIn={() => handleKeyDirectIn('r', true)}>
-          <Text style={styles.fpsActionText}>Reload 🔄</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.fpsActionBtn} onPressIn={() => handleKeyDirectIn('c', true)}>
-          <Text style={styles.fpsActionText}>Crouch ↧</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-
-  // Racing Pedals & Shifter
-  const renderRacingPedals = () => (
-    <View style={styles.racingContainer}>
-      <View style={styles.pedalsRow}>
-        <TouchableOpacity
-          style={[styles.pedalBtn, styles.brakePedal]}
-          onPressIn={() => handleKeyDirectIn('s')}
-          onPressOut={() => handleKeyDirectOut('s')}
-        >
-          <Text style={styles.pedalBadge}>LT</Text>
-          <Text style={styles.pedalTitle}>BRAKE</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.pedalBtn, styles.gasPedal]}
-          onPressIn={() => handleKeyDirectIn('w')}
-          onPressOut={() => handleKeyDirectOut('w')}
-        >
-          <Text style={styles.pedalBadge}>RT</Text>
-          <Text style={styles.pedalTitle}>THROTTLE</Text>
-        </TouchableOpacity>
-      </View>
-      <View style={styles.racingGearRow}>
-        <TouchableOpacity style={styles.racingGearBtn} onPressIn={() => handleKeyDirectIn('space', true)}>
-          <Text style={styles.racingGearText}>HANDBRAKE</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.racingGearBtn, styles.nitroBtn]} onPressIn={() => handleKeyDirectIn('shift')}>
-          <Text style={styles.nitroText}>NITRO 🔥</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-
-  const currentPresetMeta = GAMEPAD_PRESETS.find((p) => p.id === preset) || GAMEPAD_PRESETS[0];
-
-  return (
-    <View style={[styles.container, { backgroundColor: tokens.bgObsidian }, isFullscreen && styles.containerFullscreen]}>
-      {/* ================= HEADER CONTROLLER TOOLBAR ================= */}
-      <View style={[styles.headerToolbar, { backgroundColor: tokens.bgSurface, borderBottomColor: tokens.borderSubtle }]}>
-        <View style={styles.headerLeftGroup}>
-          {/* Preset Selector Pill */}
-          <TouchableOpacity
-            style={styles.presetPill}
-            onPress={() => {
-              setIsPresetModalVisible(true);
-              hapticsService.light();
-            }}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.presetPillIcon}>{currentPresetMeta.icon}</Text>
-            <Text style={styles.presetPillText}>{currentPresetMeta.title}</Text>
-            <Text style={styles.presetPillArrow}>▾</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.headerPill}
-            onPress={cycleLabelMode}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.headerPillText}>
-              {labelMode === 0 ? 'Buttons' : labelMode === 1 ? 'Actions' : 'Keys'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.headerRightGroup}>
-          {/* Ambient Mouse Indicator Badge */}
-          {ambientMouseEnabled && (
-            <View style={styles.ambIndicatorBadge}>
-              <View style={styles.ambDot} />
-              <Text style={styles.ambText}>Mouse Active</Text>
-            </View>
-          )}
-
-          {/* Tuning Drawer */}
-          <TouchableOpacity
-            style={styles.headerPill}
-            onPress={() => {
-              setIsTuningModalVisible(true);
-              hapticsService.light();
-            }}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.headerPillText}>⚙️</Text>
-          </TouchableOpacity>
-
-          {/* Orientation Toggle Button */}
-          <TouchableOpacity
-            style={[styles.headerPill, isLandscape && styles.orientationPillActive]}
-            onPress={toggleOrientation}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.headerPillText, isLandscape && styles.orientationPillTextActive]}>
-              {isLandscape ? '📱 Portrait' : '🔄 Landscape'}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Fullscreen Toggle */}
-          {onToggleFullscreen && (
+    if (preset === 'xbox') {
+      return (
+        <>
+          {wrapMovable(
+            'LT',
             <TouchableOpacity
-              style={styles.headerPill}
-              onPress={onToggleFullscreen}
-              activeOpacity={0.8}
+              style={matteBtnStyle('LT', subPage === 1 ? 52 : 54)}
+              onPressIn={() => pressBoundIn('LT', 'trigger')}
+              onPressOut={() => pressBoundOut('LT')}
+              activeOpacity={1}
             >
-              <Text style={styles.headerPillText}>{isFullscreen ? '✕' : '⛶'}</Text>
+              <Text style={[styles.matteLabel, { color: activeIds['LT'] ? '#fff' : palette.padText }]}>
+                {getButtonText('LT')}
+              </Text>
             </TouchableOpacity>
           )}
-        </View>
-      </View>
+          {wrapMovable(
+            'LB',
+            <TouchableOpacity
+              style={matteBtnStyle('LB', subPage === 1 ? 46 : 44)}
+              onPressIn={() => pressBoundIn('LB', 'bumper')}
+              onPressOut={() => pressBoundOut('LB')}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['LB'] ? '#fff' : palette.padText }]}>
+                {getButtonText('LB')}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable('DPAD', <CloverDpad size={dpadSize} />)}
+          {wrapMovable(
+            'LS_CLICK',
+            <TouchableOpacity
+              style={matteBtnStyle('LS', 38)}
+              onPressIn={() => pressBoundIn('LS')}
+              onPressOut={() => pressBoundOut('LS')}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['LS'] ? '#fff' : palette.padText }]}>
+                {getButtonText('LS')}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'LS_STICK',
+            <ConcentricStick
+              label="LS"
+              size={stickSize}
+              deadzone={deadzone}
+              sensitivity={stickSensitivity}
+              onStickClick={() => pressDirectIn('LS_TAP', bindings.LS?.key || 'shift', true)}
+            />
+          )}
 
-      {/* ================= TOP SHOULDER TRIGGERS & BUMPERS ================= */}
-      <View style={styles.shoulderSection}>
-        {/* Left Shoulder Cluster */}
-        <View style={styles.shoulderPod}>
-          <TouchableOpacity
-            style={[styles.shoulderBtn, styles.triggerBtn, activeButton === 'LT' && styles.triggerActive]}
-            onPressIn={() => handleButtonPressIn('LT', true)}
-            onPressOut={() => handleButtonPressOut('LT')}
-            activeOpacity={1}
-          >
-            <Text style={styles.triggerBadge}>LT</Text>
-            <Text style={styles.shoulderBtnText}>{getButtonText('LT')}</Text>
-          </TouchableOpacity>
+          {wrapMovable(
+            'RB',
+            <TouchableOpacity
+              style={matteBtnStyle('RB', subPage === 1 ? 46 : 44)}
+              onPressIn={() => pressBoundIn('RB', 'bumper')}
+              onPressOut={() => pressBoundOut('RB')}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['RB'] ? '#fff' : palette.padText }]}>
+                {getButtonText('RB')}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'RT',
+            <TouchableOpacity
+              style={matteBtnStyle('RT', subPage === 1 ? 52 : 54)}
+              onPressIn={() => pressBoundIn('RT', 'trigger')}
+              onPressOut={() => pressBoundOut('RT')}
+              activeOpacity={1}
+            >
+              <Text style={[styles.matteLabel, { color: activeIds['RT'] ? '#fff' : palette.padText }]}>
+                {getButtonText('RT')}
+              </Text>
+            </TouchableOpacity>
+          )}
 
-          <TouchableOpacity
-            style={[styles.shoulderBtn, styles.bumperBtn, activeButton === 'LB' && styles.bumperActive]}
-            onPressIn={() => handleButtonPressIn('LB', false, true)}
-            onPressOut={() => handleButtonPressOut('LB')}
-            activeOpacity={1}
-          >
-            <Text style={styles.bumperBadge}>LB</Text>
-            <Text style={styles.shoulderBtnText}>{getButtonText('LB')}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Center System Navigation Pills */}
-        <View style={styles.systemNavCenter}>
-          <TouchableOpacity
-            style={[styles.systemNavBtn, activeButton === 'SELECT' && styles.systemNavBtnActive]}
-            onPressIn={() => handleButtonPressIn('SELECT')}
-            onPressOut={() => handleButtonPressOut('SELECT')}
-            activeOpacity={1}
-          >
-            <Text style={styles.systemNavIcon}>◀</Text>
-            <Text style={styles.systemNavText}>{getButtonText('SELECT')}</Text>
-          </TouchableOpacity>
-
-          <View style={styles.consoleLogoBadge}>
-            <View style={styles.logoDot} />
-          </View>
-
-          <TouchableOpacity
-            style={[styles.systemNavBtn, activeButton === 'START' && styles.systemNavBtnActive]}
-            onPressIn={() => handleButtonPressIn('START')}
-            onPressOut={() => handleButtonPressOut('START')}
-            activeOpacity={1}
-          >
-            <Text style={styles.systemNavIcon}>▶</Text>
-            <Text style={styles.systemNavText}>{getButtonText('START')}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Right Shoulder Cluster */}
-        <View style={styles.shoulderPod}>
-          <TouchableOpacity
-            style={[styles.shoulderBtn, styles.bumperBtn, activeButton === 'RB' && styles.bumperActive]}
-            onPressIn={() => handleButtonPressIn('RB', false, true)}
-            onPressOut={() => handleButtonPressOut('RB')}
-            activeOpacity={1}
-          >
-            <Text style={styles.bumperBadge}>RB</Text>
-            <Text style={styles.shoulderBtnText}>{getButtonText('RB')}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.shoulderBtn, styles.triggerBtn, activeButton === 'RT' && styles.triggerActive]}
-            onPressIn={() => handleButtonPressIn('RT', true)}
-            onPressOut={() => handleButtonPressOut('RT')}
-            activeOpacity={1}
-          >
-            <Text style={styles.triggerBadge}>RT</Text>
-            <Text style={styles.shoulderBtnText}>{getButtonText('RT')}</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* ================= CONTROLLER MAIN COCKPIT & AMBIENT CANVAS ================= */}
-      <View style={styles.ambientCanvasWrapper} {...ambientPanResponder.panHandlers}>
-        {isLandscape ? (
-          /* Widescreen Landscape Cockpit */
-          <View style={styles.consoleBodyLandscape}>
-            {/* Left Wing */}
-            <View style={styles.wingLandscape}>
-              {preset === 'ps' ? (
-                <>
-                  <View style={styles.wingCell}><CloverDpad size={112} /></View>
-                  <View style={styles.wingCell}><ConcentricStick label="LS" size={124} deadzone={deadzone} sensitivity={stickSensitivity} /></View>
-                </>
-              ) : preset === 'racing' ? (
-                <>
-                  <View style={styles.wingCell}><ConcentricStick label="STEER" size={128} deadzone={deadzone} sensitivity={stickSensitivity} /></View>
-                  <View style={styles.wingCell}><CloverDpad size={106} /></View>
-                </>
-              ) : (
-                <>
-                  <View style={styles.wingCell}><ConcentricStick label="LS" size={124} deadzone={deadzone} sensitivity={stickSensitivity} /></View>
-                  <View style={styles.wingCell}><CloverDpad size={112} /></View>
-                </>
-              )}
-            </View>
-
-            {/* Center Bridge (Ambient Touchpad Information) */}
-            <View style={styles.centerBridgeLandscape}>
-              <View style={styles.bridgeInfoPill}>
-                <Text style={styles.bridgeInfoText}>
-                  {currentPresetMeta.title.toUpperCase()} • AMBIENT MOUSE {ambientMouseEnabled ? 'ON' : 'OFF'}
+          {(['Y', 'X', 'B', 'A'] as const).map((btn) =>
+            wrapMovable(
+              btn,
+              <TouchableOpacity
+                style={matteBtnStyle(btn, abxyBtn)}
+                onPressIn={() => pressBoundIn(btn)}
+                onPressOut={() => pressBoundOut(btn)}
+                activeOpacity={1}
+              >
+                <Text style={[styles.matteLabel, { color: activeIds[btn] ? '#fff' : palette.padText }]}>
+                  {getButtonText(btn)}
                 </Text>
-                <Text style={styles.bridgeSubText}>
-                  Swipe blank canvas to aim/move cursor • 1-Tap Left • 2-Tap Right
+              </TouchableOpacity>
+            )
+          )}
+
+          {wrapMovable(
+            'RS_STICK',
+            <ConcentricStick
+              label="RS"
+              isRightStick
+              size={stickSize}
+              deadzone={deadzone}
+              sensitivity={stickSensitivity}
+              onStickClick={() => pressDirectIn('RS_TAP', bindings.RS?.key || 'f', true)}
+            />
+          )}
+          {wrapMovable(
+            'RS_CLICK',
+            <TouchableOpacity
+              style={matteBtnStyle('RS', 38)}
+              onPressIn={() => pressBoundIn('RS')}
+              onPressOut={() => pressBoundOut('RS')}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['RS'] ? '#fff' : palette.padText }]}>
+                {getButtonText('RS')}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {wrapMovable(
+            'SELECT',
+            <TouchableOpacity
+              style={matteBtnStyle('SELECT', 36)}
+              onPressIn={() => pressBoundIn('SELECT')}
+              onPressOut={() => pressBoundOut('SELECT')}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['SELECT'] ? '#fff' : palette.padText }]}>◀</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'LINK',
+            <View style={{ alignItems: 'center', gap: 4 }}>
+              <TouchableOpacity
+                style={[
+                  styles.linkCircleBtn,
+                  {
+                    backgroundColor: palette.pillBg,
+                    borderColor: connStatus === 'connected' ? '#22c55e' : palette.padBorder,
+                  },
+                ]}
+                onPress={() => setIsDashboardOpen(true)}
+                activeOpacity={0.85}
+              >
+                <XboxControllerIcon size={18} color={connStatus === 'connected' ? '#22c55e' : palette.padText} />
+              </TouchableOpacity>
+              <View style={[styles.linkStatusPill, { backgroundColor: palette.pillBg, borderColor: palette.padBorder }]}>
+                <Text style={[styles.linkStatusText, { color: connStatus === 'connected' ? '#22c55e' : palette.padText }]}>
+                  {connStatus === 'connected' ? 'Linked' : 'Unlinked'}
                 </Text>
               </View>
             </View>
+          )}
+          {wrapMovable(
+            'START',
+            <TouchableOpacity
+              style={matteBtnStyle('START', 36)}
+              onPressIn={() => pressBoundIn('START')}
+              onPressOut={() => pressBoundOut('START')}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['START'] ? '#fff' : palette.padText }]}>▶</Text>
+            </TouchableOpacity>
+          )}
+        </>
+      );
+    }
 
-            {/* Right Wing */}
-            <View style={styles.wingLandscape}>
-              {preset === 'fps' ? (
-                renderFpsAimSurface()
-              ) : preset === 'racing' ? (
-                renderRacingPedals()
-              ) : preset === 'arcade' ? (
-                renderArcadeCluster()
-              ) : (
-                <>
-                  <View style={styles.wingCell}>{renderABXYCluster()}</View>
-                  <View style={styles.wingCell}>
-                    <ConcentricStick label="RS" isRightStick size={124} deadzone={deadzone} sensitivity={stickSensitivity} />
-                  </View>
-                </>
+    if (preset === 'combat') {
+      return (
+        <>
+          {wrapMovable(
+            'C_MENU',
+            <TouchableOpacity
+              style={matteBtnStyle('C_MENU', 48)}
+              onPressIn={() => pressDirectIn('C_MENU', 'esc', true)}
+              onPressOut={() => pressDirectOut('C_MENU', 'esc', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.matteLabel, { color: activeIds['C_MENU'] ? '#fff' : palette.padText }]}>≡</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'C_MAP',
+            <TouchableOpacity
+              style={matteBtnStyle('C_MAP', 40)}
+              onPressIn={() => pressDirectIn('C_MAP', 'm', true)}
+              onPressOut={() => pressDirectOut('C_MAP', 'm', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['C_MAP'] ? '#fff' : palette.padText }]}>M</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'C_CROUCH',
+            <TouchableOpacity
+              style={matteBtnStyle('C_CROUCH', 42)}
+              onPressIn={() => pressDirectIn('C_CROUCH', 'c', true)}
+              onPressOut={() => pressDirectOut('C_CROUCH', 'c', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['C_CROUCH'] ? '#fff' : palette.padText }]}>C</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'MOVE_STICK',
+            <ConcentricStick label="MOVE" size={stickSize} deadzone={deadzone} sensitivity={stickSensitivity} />
+          )}
+          {wrapMovable(
+            'C_BOLT',
+            <TouchableOpacity
+              style={matteBtnStyle('C_BOLT', 44)}
+              onPressIn={() => pressDirectIn('C_BOLT', 'shift')}
+              onPressOut={() => pressDirectOut('C_BOLT', 'shift')}
+              activeOpacity={1}
+            >
+              <BoltIcon size={18} color={activeIds['C_BOLT'] ? '#fff' : palette.padText} />
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'C_HEAL',
+            <TouchableOpacity
+              style={matteBtnStyle('C_HEAL', 40)}
+              onPressIn={() => pressDirectIn('C_HEAL', 'h', true)}
+              onPressOut={() => pressDirectOut('C_HEAL', 'h', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['C_HEAL'] ? '#fff' : palette.padText }]}>H</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'C_X',
+            <TouchableOpacity
+              style={matteBtnStyle('C_X', 40)}
+              onPressIn={() => pressDirectIn('C_X', 'e', true)}
+              onPressOut={() => pressDirectOut('C_X', 'e', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['C_X'] ? '#fff' : palette.padText }]}>X</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'C_AIM',
+            <TouchableOpacity
+              style={matteBtnStyle('C_AIM', 50)}
+              onPressIn={() => pressDirectIn('C_AIM', 'mouse_right')}
+              onPressOut={() => pressDirectOut('C_AIM', 'mouse_right')}
+              activeOpacity={1}
+            >
+              <CrosshairIcon size={22} color={activeIds['C_AIM'] ? '#fff' : palette.padText} />
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'C_RELOAD',
+            <TouchableOpacity
+              style={matteBtnStyle('C_RELOAD', 40)}
+              onPressIn={() => pressDirectIn('C_RELOAD', 'r', true)}
+              onPressOut={() => pressDirectOut('C_RELOAD', 'r', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['C_RELOAD'] ? '#fff' : palette.padText }]}>R</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'C_FIRE',
+            <TouchableOpacity
+              style={matteBtnStyle('C_FIRE', 62)}
+              onPressIn={() => pressDirectIn('C_FIRE', 'mouse_left')}
+              onPressOut={() => pressDirectOut('C_FIRE', 'mouse_left')}
+              activeOpacity={1}
+            >
+              <MissileFireIcon size={26} color={activeIds['C_FIRE'] ? '#fff' : palette.padText} />
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'C_B',
+            <TouchableOpacity
+              style={matteBtnStyle('C_B', 38)}
+              onPressIn={() => pressDirectIn('C_B', 'ctrl', true)}
+              onPressOut={() => pressDirectOut('C_B', 'ctrl', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['C_B'] ? '#fff' : palette.padText }]}>B</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'C_WALK',
+            <TouchableOpacity
+              style={matteBtnStyle('C_WALK', 46)}
+              onPressIn={() => pressDirectIn('C_WALK', 'space')}
+              onPressOut={() => pressDirectOut('C_WALK', 'space')}
+              activeOpacity={1}
+            >
+              <SprintIcon size={20} color={activeIds['C_WALK'] ? '#fff' : palette.padText} />
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'C_SPRINT',
+            <TouchableOpacity
+              style={matteBtnStyle('C_SPRINT', 60)}
+              onPressIn={() => pressDirectIn('C_SPRINT', 'shift')}
+              onPressOut={() => pressDirectOut('C_SPRINT', 'shift')}
+              activeOpacity={1}
+            >
+              <SprintIcon size={26} color={activeIds['C_SPRINT'] ? '#fff' : palette.padText} />
+            </TouchableOpacity>
+          )}
+        </>
+      );
+    }
+
+    if (preset === 'racing') {
+      return (
+        <>
+          {wrapMovable(
+            'LB',
+            <TouchableOpacity
+              style={matteBtnStyle('LB', 46)}
+              onPressIn={() => pressBoundIn('LB', 'bumper')}
+              onPressOut={() => pressBoundOut('LB')}
+              activeOpacity={1}
+            >
+              <Text style={[styles.matteLabel, { color: activeIds['LB'] ? '#fff' : palette.padText }]}>LB</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'R_NITRO',
+            <TouchableOpacity
+              style={matteBtnStyle('R_NITRO', 48)}
+              onPressIn={() => pressDirectIn('R_NITRO', 'shift')}
+              onPressOut={() => pressDirectOut('R_NITRO', 'shift')}
+              activeOpacity={1}
+            >
+              <BoltIcon size={20} color={activeIds['R_NITRO'] ? '#fff' : palette.padText} />
+            </TouchableOpacity>
+          )}
+
+          {subPage === 1 ? (
+            <>
+              {wrapMovable(
+                'R_LEFT',
+                <TouchableOpacity
+                  style={matteBtnStyle('R_LEFT', 64)}
+                  onPressIn={() => pressDirectIn('R_LEFT', 'a')}
+                  onPressOut={() => pressDirectOut('R_LEFT', 'a')}
+                  activeOpacity={1}
+                >
+                  <Text style={[styles.arrowSteerLabel, { color: activeIds['R_LEFT'] ? '#fff' : palette.padText }]}>◀</Text>
+                </TouchableOpacity>
               )}
-            </View>
-          </View>
-        ) : (
-          /* Native Portrait Console (Default) */
-          <View style={styles.consoleBodyPortrait}>
-            <View style={styles.portraitGrid}>
-              {/* Left Control Column */}
-              <View style={styles.portraitColumn}>
-                <View style={styles.portraitCell}>
-                  <ConcentricStick label="LS" size={126} deadzone={deadzone} sensitivity={stickSensitivity} />
-                </View>
-                <View style={styles.portraitCell}>
-                  <CloverDpad size={112} />
-                </View>
-              </View>
+              {wrapMovable(
+                'R_RIGHT',
+                <TouchableOpacity
+                  style={matteBtnStyle('R_RIGHT', 64)}
+                  onPressIn={() => pressDirectIn('R_RIGHT', 'd')}
+                  onPressOut={() => pressDirectOut('R_RIGHT', 'd')}
+                  activeOpacity={1}
+                >
+                  <Text style={[styles.arrowSteerLabel, { color: activeIds['R_RIGHT'] ? '#fff' : palette.padText }]}>▶</Text>
+                </TouchableOpacity>
+              )}
+            </>
+          ) : (
+            wrapMovable(
+              'STEER_STICK',
+              <ConcentricStick
+                label="STEER"
+                size={stickSize}
+                deadzone={deadzone}
+                sensitivity={stickSensitivity}
+                sprintRingEnabled={false}
+              />
+            )
+          )}
 
-              {/* Right Control Column */}
-              <View style={styles.portraitColumn}>
-                {preset === 'fps' ? (
-                  renderFpsAimSurface()
-                ) : preset === 'racing' ? (
-                  renderRacingPedals()
-                ) : preset === 'arcade' ? (
-                  renderArcadeCluster()
-                ) : (
-                  <>
-                    <View style={styles.portraitCell}>
-                      {renderABXYCluster()}
-                    </View>
-                    <View style={styles.portraitCell}>
-                      <ConcentricStick label="RS" isRightStick size={126} deadzone={deadzone} sensitivity={stickSensitivity} />
-                    </View>
-                  </>
-                )}
-              </View>
-            </View>
+          {wrapMovable(
+            'R_CAM',
+            <TouchableOpacity
+              style={matteBtnStyle('R_CAM', 44)}
+              onPressIn={() => pressDirectIn('R_CAM', 'c', true)}
+              onPressOut={() => pressDirectOut('R_CAM', 'c', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['R_CAM'] ? '#fff' : palette.padText }]}>CAM</Text>
+            </TouchableOpacity>
+          )}
 
-            {/* Bottom Console Info Ribbon */}
-            <View style={styles.portraitFooter}>
-              <Text style={styles.portraitFooterText}>
-                {currentPresetMeta.title} • Ambient Mouse: {ambientMouseEnabled ? `${ambientMouseSpeed}× Active` : 'Disabled'} • Swipe blank space for PC cursor
+          {wrapMovable(
+            'RB',
+            <TouchableOpacity
+              style={matteBtnStyle('RB', 46)}
+              onPressIn={() => pressBoundIn('RB', 'bumper')}
+              onPressOut={() => pressBoundOut('RB')}
+              activeOpacity={1}
+            >
+              <Text style={[styles.matteLabel, { color: activeIds['RB'] ? '#fff' : palette.padText }]}>RB</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'R_HBRAKE',
+            <TouchableOpacity
+              style={matteBtnStyle('R_HBRAKE', 52)}
+              onPressIn={() => pressDirectIn('R_HBRAKE', 'space')}
+              onPressOut={() => pressDirectOut('R_HBRAKE', 'space')}
+              activeOpacity={1}
+            >
+              <HandbrakeIcon size={22} color={activeIds['R_HBRAKE'] ? '#fff' : palette.padText} />
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'R_GUP',
+            <TouchableOpacity
+              style={matteBtnStyle('R_GUP', 38)}
+              onPressIn={() => pressDirectIn('R_GUP', 'e', true)}
+              onPressOut={() => pressDirectOut('R_GUP', 'e', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['R_GUP'] ? '#fff' : palette.padText }]}>▲</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'R_GDN',
+            <TouchableOpacity
+              style={matteBtnStyle('R_GDN', 38)}
+              onPressIn={() => pressDirectIn('R_GDN', 'q', true)}
+              onPressOut={() => pressDirectOut('R_GDN', 'q', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['R_GDN'] ? '#fff' : palette.padText }]}>▼</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'R_BRAKE',
+            <TouchableOpacity
+              style={matteBtnStyle('R_BRAKE', 58)}
+              onPressIn={() => pressDirectIn('R_BRAKE', 's')}
+              onPressOut={() => pressDirectOut('R_BRAKE', 's')}
+              activeOpacity={1}
+            >
+              <BrakePedalIcon size={24} color={activeIds['R_BRAKE'] ? '#fff' : palette.padText} />
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'R_GAS',
+            <TouchableOpacity
+              style={matteBtnStyle('R_GAS', 72)}
+              onPressIn={() => pressDirectIn('R_GAS', 'w')}
+              onPressOut={() => pressDirectOut('R_GAS', 'w')}
+              activeOpacity={1}
+            >
+              <GasPedalIcon size={28} color={activeIds['R_GAS'] ? '#fff' : palette.padText} />
+            </TouchableOpacity>
+          )}
+        </>
+      );
+    }
+
+    // Preset: 'basic' (3 pages)
+    const mouseBtnW = Math.max(120, Math.floor((stageSize.width - 28) / 2));
+
+    if (subPage === 1) {
+      const barW = Math.min(stageSize.width - 28, 480);
+      return (
+        <>
+          {wrapMovable(
+            'B_PREV',
+            <TouchableOpacity
+              style={matteBtnStyle('B_PREV', 50)}
+              onPressIn={() => pressDirectIn('B_PREV', 'left', true)}
+              onPressOut={() => pressDirectOut('B_PREV', 'left', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.matteLabel, { color: activeIds['B_PREV'] ? '#fff' : palette.padText }]}>◀</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'B_NEXT',
+            <TouchableOpacity
+              style={matteBtnStyle('B_NEXT', 50)}
+              onPressIn={() => pressDirectIn('B_NEXT', 'right', true)}
+              onPressOut={() => pressDirectOut('B_NEXT', 'right', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.matteLabel, { color: activeIds['B_NEXT'] ? '#fff' : palette.padText }]}>▶</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'H_SCROLL',
+            <View
+              style={[
+                styles.horizontalScrollBar,
+                { width: barW, backgroundColor: palette.padBg, borderColor: palette.padBorder },
+              ]}
+              {...horizontalScrollPan.panHandlers}
+            >
+              <Text style={[styles.scrollHintText, { color: palette.mutedText }]}>
+                ◀  HORIZONTAL SCROLL / SCRUB  ▶
               </Text>
             </View>
+          )}
+          {wrapMovable(
+            'B_VOLDN',
+            <TouchableOpacity
+              style={matteBtnStyle('B_VOLDN', 46)}
+              onPressIn={() => pressDirectIn('B_VOLDN', 'down', true)}
+              onPressOut={() => pressDirectOut('B_VOLDN', 'down', true)}
+              activeOpacity={1}
+            >
+              <VolumeIcon size={20} up={false} color={activeIds['B_VOLDN'] ? '#fff' : palette.padText} />
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'B_F',
+            <TouchableOpacity
+              style={matteBtnStyle('B_F', 42)}
+              onPressIn={() => pressDirectIn('B_F', 'f', true)}
+              onPressOut={() => pressDirectOut('B_F', 'f', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['B_F'] ? '#fff' : palette.padText }]}>F</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'B_KBD',
+            <TouchableOpacity
+              style={matteBtnStyle('B_KBD', 48)}
+              onPress={() => setIsQuickTextOpen(true)}
+              activeOpacity={0.85}
+            >
+              <KeyboardMiniIcon size={20} color={palette.padText} />
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'B_V',
+            <TouchableOpacity
+              style={matteBtnStyle('B_V', 42)}
+              onPressIn={() => pressDirectIn('B_V', 'v', true)}
+              onPressOut={() => pressDirectOut('B_V', 'v', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['B_V'] ? '#fff' : palette.padText }]}>V</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'B_VOLUP',
+            <TouchableOpacity
+              style={matteBtnStyle('B_VOLUP', 46)}
+              onPressIn={() => pressDirectIn('B_VOLUP', 'up', true)}
+              onPressOut={() => pressDirectOut('B_VOLUP', 'up', true)}
+              activeOpacity={1}
+            >
+              <VolumeIcon size={20} up={true} color={activeIds['B_VOLUP'] ? '#fff' : palette.padText} />
+            </TouchableOpacity>
+          )}
+        </>
+      );
+    }
+
+    if (subPage === 2) {
+      return (
+        <>
+          {wrapMovable(
+            'BM_P',
+            <TouchableOpacity
+              style={matteBtnStyle('BM_P', 40)}
+              onPressIn={() => pressDirectIn('BM_P', 'p', true)}
+              onPressOut={() => pressDirectOut('BM_P', 'p', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['BM_P'] ? '#fff' : palette.padText }]}>P</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'BM_L',
+            <TouchableOpacity
+              style={matteBtnStyle('BM_L', 40)}
+              onPressIn={() => pressDirectIn('BM_L', 'l', true)}
+              onPressOut={() => pressDirectOut('BM_L', 'l', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['BM_L'] ? '#fff' : palette.padText }]}>L</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'BM_LEFT',
+            <TouchableOpacity
+              style={matteBtnStyle('BM_LEFT', 54)}
+              onPressIn={() => pressDirectIn('BM_LEFT', 'left', true)}
+              onPressOut={() => pressDirectOut('BM_LEFT', 'left', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.matteLabel, { color: activeIds['BM_LEFT'] ? '#fff' : palette.padText }]}>◀</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'BM_KBD',
+            <TouchableOpacity
+              style={matteBtnStyle('BM_KBD', 44)}
+              onPress={() => setIsQuickTextOpen(true)}
+              activeOpacity={0.85}
+            >
+              <KeyboardMiniIcon size={18} color={palette.padText} />
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'V_SCROLL',
+            <View
+              style={[styles.verticalScrollPill, { backgroundColor: palette.padBg, borderColor: palette.padBorder }]}
+              {...verticalScrollPan.panHandlers}
+            >
+              <Text style={[styles.scrollPillText, { color: palette.mutedText }]}>↕</Text>
+            </View>
+          )}
+          {wrapMovable(
+            'BM_RIGHT',
+            <TouchableOpacity
+              style={matteBtnStyle('BM_RIGHT', 54)}
+              onPressIn={() => pressDirectIn('BM_RIGHT', 'right', true)}
+              onPressOut={() => pressDirectOut('BM_RIGHT', 'right', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.matteLabel, { color: activeIds['BM_RIGHT'] ? '#fff' : palette.padText }]}>▶</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'BM_E',
+            <TouchableOpacity
+              style={matteBtnStyle('BM_E', 38)}
+              onPressIn={() => pressDirectIn('BM_E', 'e', true)}
+              onPressOut={() => pressDirectOut('BM_E', 'e', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['BM_E'] ? '#fff' : palette.padText }]}>E</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'BM_M',
+            <TouchableOpacity
+              style={matteBtnStyle('BM_M', 38)}
+              onPressIn={() => pressDirectIn('BM_M', 'm', true)}
+              onPressOut={() => pressDirectOut('BM_M', 'm', true)}
+              activeOpacity={1}
+            >
+              <Text style={[styles.smallLabel, { color: activeIds['BM_M'] ? '#fff' : palette.padText }]}>M</Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'M_LEFT',
+            <TouchableOpacity
+              style={[
+                styles.mouseWideBtn,
+                {
+                  width: mouseBtnW,
+                  backgroundColor: activeIds['M_LEFT'] ? palette.padActiveBg : palette.padBg,
+                  borderColor: palette.padBorder,
+                },
+              ]}
+              onPressIn={() => pressDirectIn('M_LEFT', 'mouse_left')}
+              onPressOut={() => pressDirectOut('M_LEFT', 'mouse_left')}
+              activeOpacity={1}
+            >
+              <Text style={[styles.mouseBtnText, { color: activeIds['M_LEFT'] ? '#fff' : palette.padText }]}>
+                Mouse-Left
+              </Text>
+            </TouchableOpacity>
+          )}
+          {wrapMovable(
+            'M_RIGHT',
+            <TouchableOpacity
+              style={[
+                styles.mouseWideBtn,
+                {
+                  width: mouseBtnW,
+                  backgroundColor: activeIds['M_RIGHT'] ? palette.padActiveBg : palette.padBg,
+                  borderColor: palette.padBorder,
+                },
+              ]}
+              onPressIn={() => pressDirectIn('M_RIGHT', 'mouse_right')}
+              onPressOut={() => pressDirectOut('M_RIGHT', 'mouse_right')}
+              activeOpacity={1}
+            >
+              <Text style={[styles.mouseBtnText, { color: activeIds['M_RIGHT'] ? '#fff' : palette.padText }]}>
+                Mouse-Right
+              </Text>
+            </TouchableOpacity>
+          )}
+        </>
+      );
+    }
+
+    // Basic Page 0
+    return (
+      <>
+        {wrapMovable(
+          'B_KBD',
+          <TouchableOpacity
+            style={matteBtnStyle('B_KBD', 46)}
+            onPress={() => setIsQuickTextOpen(true)}
+            activeOpacity={0.85}
+          >
+            <KeyboardMiniIcon size={20} color={palette.padText} />
+          </TouchableOpacity>
+        )}
+        {wrapMovable(
+          'V_SCROLL',
+          <View
+            style={[styles.verticalScrollPill, { backgroundColor: palette.padBg, borderColor: palette.padBorder }]}
+            {...verticalScrollPan.panHandlers}
+          >
+            <Text style={[styles.scrollPillText, { color: palette.mutedText }]}>↕</Text>
           </View>
         )}
+        {wrapMovable(
+          'LCTRL',
+          <TouchableOpacity
+            style={matteBtnStyle('LCTRL', 44)}
+            onPressIn={() => pressDirectIn('LCTRL', 'ctrl')}
+            onPressOut={() => pressDirectOut('LCTRL', 'ctrl')}
+            activeOpacity={1}
+          >
+            <Text style={[styles.microLabel, { color: activeIds['LCTRL'] ? '#fff' : palette.padText }]}>LCTRL</Text>
+          </TouchableOpacity>
+        )}
+        {wrapMovable(
+          'LALT',
+          <TouchableOpacity
+            style={matteBtnStyle('LALT', 44)}
+            onPressIn={() => pressDirectIn('LALT', 'alt')}
+            onPressOut={() => pressDirectOut('LALT', 'alt')}
+            activeOpacity={1}
+          >
+            <Text style={[styles.microLabel, { color: activeIds['LALT'] ? '#fff' : palette.padText }]}>LALT</Text>
+          </TouchableOpacity>
+        )}
+        {wrapMovable(
+          'M_LEFT',
+          <TouchableOpacity
+            style={[
+              styles.mouseWideBtn,
+              {
+                width: mouseBtnW,
+                backgroundColor: activeIds['M_LEFT'] ? palette.padActiveBg : palette.padBg,
+                borderColor: palette.padBorder,
+              },
+            ]}
+            onPressIn={() => pressDirectIn('M_LEFT', 'mouse_left')}
+            onPressOut={() => pressDirectOut('M_LEFT', 'mouse_left')}
+            activeOpacity={1}
+          >
+            <Text style={[styles.mouseBtnText, { color: activeIds['M_LEFT'] ? '#fff' : palette.padText }]}>
+              Mouse-Left
+            </Text>
+          </TouchableOpacity>
+        )}
+        {wrapMovable(
+          'M_RIGHT',
+          <TouchableOpacity
+            style={[
+              styles.mouseWideBtn,
+              {
+                width: mouseBtnW,
+                backgroundColor: activeIds['M_RIGHT'] ? palette.padActiveBg : palette.padBg,
+                borderColor: palette.padBorder,
+              },
+            ]}
+            onPressIn={() => pressDirectIn('M_RIGHT', 'mouse_right')}
+            onPressOut={() => pressDirectOut('M_RIGHT', 'mouse_right')}
+            activeOpacity={1}
+          >
+            <Text style={[styles.mouseBtnText, { color: activeIds['M_RIGHT'] ? '#fff' : palette.padText }]}>
+              Mouse-Right
+            </Text>
+          </TouchableOpacity>
+        )}
+      </>
+    );
+  };
+
+  const currentMeta = BUILTIN_PRESETS.find((p) => p.id === preset) || BUILTIN_PRESETS[0];
+
+  const renderPresetIcon = (id: GamepadPreset, color: string) => {
+    switch (id) {
+      case 'xbox':
+        return <XboxControllerIcon size={28} color={color} />;
+      case 'combat':
+        return <CrosshairIcon size={26} color={color} />;
+      case 'racing':
+        return <SteeringWheelIcon size={28} color={color} />;
+      case 'basic':
+        return <MouseBasicIcon size={26} color={color} />;
+    }
+  };
+
+  const handleStageLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (width > 50 && height > 50) {
+      setStageSize((prev) =>
+        Math.abs(prev.width - width) < 2 && Math.abs(prev.height - height) < 2
+          ? prev
+          : { width, height }
+      );
+    }
+  };
+
+  return (
+    <View style={[styles.container, { backgroundColor: palette.canvasBg }, isFullscreen && styles.containerFullscreen]}>
+      {/* Unobstructed Background Ambient Touchpad Layer */}
+      <View style={StyleSheet.absoluteFill} {...ambientPanResponder.panHandlers} />
+
+      {/* Top Bar (Normal Mode vs Edit Layout Mode) */}
+      {editMode ? (
+        <View style={[styles.editBanner, { backgroundColor: palette.pillBg, borderColor: accent.primary }]}>
+          <Text style={[styles.editBannerText, { color: palette.padText }]} numberOfLines={1}>
+            ✎ Drag any button to reposition
+          </Text>
+          <View style={styles.topBarRight}>
+            <TouchableOpacity
+              style={[styles.topPill, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+              onPress={resetCurrentLayout}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.topPillText, { color: palette.padText }]}>↺ Reset</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.topPill, { backgroundColor: accent.primary, borderColor: accent.primary }]}
+              onPress={saveEditLayout}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.topPillText, { color: '#ffffff' }]}>✓ Save</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <View style={[styles.topBar, { justifyContent: 'center' }]} pointerEvents="box-none">
+          {/* Single Unobtrusive Center Hub: Page Dots + Signal + Dedicated Settings Button */}
+          <View
+            style={[
+              styles.centerControlPill,
+              { backgroundColor: palette.pillBg, borderColor: palette.padBorder },
+            ]}
+          >
+            {Array.from({ length: currentMeta.pages }).map((_, idx) => {
+              const active = subPage === idx;
+              return (
+                <TouchableOpacity
+                  key={idx}
+                  onPress={() => selectSubPage(idx)}
+                  hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+                  style={[
+                    styles.pageDot,
+                    {
+                      backgroundColor: active ? palette.padText : 'transparent',
+                      borderColor: palette.padText,
+                    },
+                  ]}
+                />
+              );
+            })}
+            <View
+              style={[
+                styles.signalRing,
+                { borderColor: connStatus === 'connected' ? '#22c55e' : palette.mutedText },
+              ]}
+            >
+              <View
+                style={[
+                  styles.signalCore,
+                  { backgroundColor: connStatus === 'connected' ? '#22c55e' : palette.mutedText },
+                ]}
+              />
+            </View>
+            <View style={[styles.pillDivider, { backgroundColor: palette.padBorder }]} />
+            <TouchableOpacity
+              onPress={() => {
+                setIsDashboardOpen(true);
+                hapticsService.light();
+              }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              activeOpacity={0.75}
+            >
+              <Text style={[styles.topPillText, { color: palette.padText }]}>⚙</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {/* Main Freeform Stage */}
+      <View style={styles.stage} pointerEvents="box-none" onLayout={handleStageLayout}>
+        {renderControls()}
       </View>
 
-      {/* ================= PRESET SELECTION MODAL ================= */}
+      {/* ================= DASHBOARD PRESET MODAL ================= */}
       <Modal
-        visible={isPresetModalVisible}
-        transparent={true}
+        visible={isDashboardOpen}
+        transparent
         animationType="fade"
-        onRequestClose={() => setIsPresetModalVisible(false)}
+        onRequestClose={() => setIsDashboardOpen(false)}
       >
         <TouchableOpacity
           style={styles.modalBackdrop}
           activeOpacity={1}
-          onPress={() => setIsPresetModalVisible(false)}
+          onPress={() => setIsDashboardOpen(false)}
         >
           <TouchableOpacity
-            style={styles.presetModalCard}
+            style={[styles.dashboardCard, { backgroundColor: palette.modalBg, borderColor: palette.padBorder }]}
             activeOpacity={1}
             onPress={(e) => e.stopPropagation()}
           >
-            <View style={styles.modalHeaderRow}>
-              <View style={styles.modalTitleBox}>
-                <Text style={styles.modalTitle}>Select Gamepad Preset</Text>
-                <Text style={styles.modalSubtitle}>Optimized ergonomics for different PC game genres</Text>
-              </View>
-              <TouchableOpacity
-                style={styles.modalCloseBtn}
-                onPress={() => setIsPresetModalVisible(false)}
-              >
-                <Text style={styles.modalCloseText}>✕</Text>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: palette.padText }]}>Gamepad Settings</Text>
+              <TouchableOpacity onPress={() => setIsDashboardOpen(false)}>
+                <Text style={[styles.modalClose, { color: palette.mutedText }]}>✕</Text>
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.presetList} showsVerticalScrollIndicator={false}>
-              {GAMEPAD_PRESETS.map((p) => {
-                const isSelected = p.id === preset;
-                return (
+            <ScrollView style={{ maxHeight: isLandscape ? 230 : 420 }} showsVerticalScrollIndicator={false}>
+              <Text style={[styles.sectionLabel, { color: palette.mutedText }]}>Built-In Layouts</Text>
+              <View style={styles.builtInGrid}>
+                {BUILTIN_PRESETS.map((item) => {
+                  const selected = preset === item.id;
+                  return (
+                    <TouchableOpacity
+                      key={item.id}
+                      style={[
+                        styles.builtInTile,
+                        {
+                          backgroundColor: palette.tileBg,
+                          borderColor: selected ? accent.primary : palette.padBorder,
+                        },
+                      ]}
+                      onPress={() => selectPreset(item.id)}
+                      activeOpacity={0.8}
+                    >
+                      {renderPresetIcon(item.id, selected ? accent.primary : palette.padText)}
+                      <Text
+                        style={[
+                          styles.builtInTitle,
+                          { color: selected ? accent.primary : palette.padText },
+                        ]}
+                      >
+                        {item.title}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.sectionLabel, { color: palette.mutedText, marginTop: 14 }]}>
+                Controls &amp; Display
+              </Text>
+              <View style={styles.quickActionRow}>
+                <TouchableOpacity
+                  style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                  onPress={() => {
+                    setIsDashboardOpen(false);
+                    enterEditMode();
+                  }}
+                >
+                  <Text style={[styles.quickActionText, { color: accent.primary }]}>✎ Move &amp; Resize</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                  onPress={() => {
+                    setIsDashboardOpen(false);
+                    setIsTuningOpen(true);
+                  }}
+                >
+                  <Text style={[styles.quickActionText, { color: palette.padText }]}>⚙ Stick &amp; Aim Tuning</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={[styles.quickActionRow, { marginTop: 8 }]}>
+                <TouchableOpacity
+                  style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                  onPress={toggleOrientation}
+                >
+                  <Text style={[styles.quickActionText, { color: palette.padText }]}>
+                    {isLandscape ? '📱 Portrait' : '🔄 Landscape'}
+                  </Text>
+                </TouchableOpacity>
+                {onToggleFullscreen && (
                   <TouchableOpacity
-                    key={p.id}
-                    style={[styles.presetCard, isSelected && styles.presetCardSelected]}
-                    onPress={() => handleSelectPreset(p.id)}
-                    activeOpacity={0.8}
+                    style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                    onPress={onToggleFullscreen}
                   >
-                    <Text style={styles.presetCardIcon}>{p.icon}</Text>
-                    <View style={styles.presetCardContent}>
-                      <View style={styles.presetCardTitleRow}>
-                        <Text style={[styles.presetCardTitle, isSelected && styles.presetCardTitleSelected]}>
-                          {p.title}
-                        </Text>
-                        <View style={styles.presetBadge}>
-                          <Text style={styles.presetBadgeText}>{p.badge}</Text>
-                        </View>
-                      </View>
-                      <Text style={styles.presetCardDescription}>{p.description}</Text>
-                    </View>
-                    {isSelected && (
-                      <View style={styles.selectedCheck}>
-                        <Text style={styles.selectedCheckText}>✓</Text>
-                      </View>
-                    )}
+                    <Text style={[styles.quickActionText, { color: palette.padText }]}>
+                      {isFullscreen ? '✕ Exit Fullscreen' : '⛶ Fullscreen'}
+                    </Text>
                   </TouchableOpacity>
-                );
-              })}
+                )}
+                <TouchableOpacity
+                  style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                  onPress={() => {
+                    const next = ((labelMode + 1) % 3) as 0 | 1 | 2;
+                    setLabelMode(next);
+                    hapticsService.light();
+                  }}
+                >
+                  <Text style={[styles.quickActionText, { color: palette.padText }]}>
+                    {labelMode === 0 ? 'Buttons' : labelMode === 1 ? 'Actions' : 'Keys'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {onBackToDashboard && (
+                <TouchableOpacity
+                  style={[
+                    styles.quickActionBtn,
+                    {
+                      marginTop: 10,
+                      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.14)' : 'rgba(239, 68, 68, 0.08)',
+                      borderColor: 'rgba(239, 68, 68, 0.35)',
+                    },
+                  ]}
+                  onPress={() => {
+                    setIsDashboardOpen(false);
+                    hapticsService.light();
+                    onBackToDashboard();
+                  }}
+                >
+                  <Text style={[styles.quickActionText, { color: '#ef4444' }]}>← Back to Dashboard</Text>
+                </TouchableOpacity>
+              )}
+
+              <Text style={[styles.tipText, { color: palette.mutedText }]}>
+                Tip: Long-press any Xbox button (A/B/X/Y, LB/RB, LT/RT, LS/RS) during gameplay to rebind its PC key.
+              </Text>
             </ScrollView>
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
 
-      {/* ================= TUNING & AMBIENT MOUSE DRAWER ================= */}
+      {/* ================= TUNING MODAL ================= */}
       <Modal
-        visible={isTuningModalVisible}
-        transparent={true}
+        visible={isTuningOpen}
+        transparent
         animationType="fade"
-        onRequestClose={() => setIsTuningModalVisible(false)}
+        onRequestClose={() => setIsTuningOpen(false)}
       >
         <TouchableOpacity
           style={styles.modalBackdrop}
           activeOpacity={1}
-          onPress={() => setIsTuningModalVisible(false)}
+          onPress={() => setIsTuningOpen(false)}
         >
           <TouchableOpacity
-            style={styles.tuningCard}
+            style={[styles.dashboardCard, { backgroundColor: palette.modalBg, borderColor: palette.padBorder }]}
             activeOpacity={1}
             onPress={(e) => e.stopPropagation()}
           >
-            <View style={styles.tuningHeader}>
-              <View style={styles.tuningTitleRow}>
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#60a5fa" strokeWidth={2.5}>
-                  <Path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
-                </Svg>
-                <Text style={styles.tuningTitle}>Gamepad & Mouse Tuning</Text>
-              </View>
-              <TouchableOpacity
-                style={styles.tuningCloseBtn}
-                onPress={() => setIsTuningModalVisible(false)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.tuningCloseText}>✕</Text>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: palette.padText }]}>Controller Tuning</Text>
+              <TouchableOpacity onPress={() => setIsTuningOpen(false)}>
+                <Text style={[styles.modalClose, { color: palette.mutedText }]}>✕</Text>
               </TouchableOpacity>
             </View>
 
-            {/* Ambient Mouse Toggle */}
-            <View style={styles.toggleRow}>
-              <View>
-                <Text style={styles.toggleLabel}>Ambient Touchpad Mouse</Text>
-                <Text style={styles.toggleSubtext}>Use empty screen areas as PC cursor trackpad</Text>
+            <View style={styles.sliderBlock}>
+              <View style={styles.sliderLabelRow}>
+                <Text style={[styles.sliderLabel, { color: palette.padText }]}>Stick Deadzone</Text>
+                <Text style={[styles.sliderVal, { color: accent.primary }]}>{Math.round(deadzone * 100)}%</Text>
               </View>
-              <TouchableOpacity
-                style={[styles.togglePill, ambientMouseEnabled && styles.togglePillActive]}
-                onPress={() => {
-                  const next = !ambientMouseEnabled;
-                  setAmbientMouseEnabled(next);
-                  AsyncStorage.setItem(GAMEPAD_AMB_MOUSE_ENABLED_KEY, next.toString()).catch(() => {});
-                  hapticsService.light();
+              <View
+                ref={deadzoneTrackRef}
+                onLayout={() => {
+                  deadzoneTrackRef.current?.measure((_x, _y, width, _h, pageX) => {
+                    deadzoneWidthRef.current = width;
+                    deadzonePageXRef.current = pageX;
+                  });
                 }}
+                style={[styles.sliderTrack, { backgroundColor: palette.tileBg }]}
+                {...deadzonePan.panHandlers}
               >
-                <Text style={[styles.togglePillText, ambientMouseEnabled && styles.togglePillTextActive]}>
-                  {ambientMouseEnabled ? 'ON' : 'OFF'}
-                </Text>
-              </TouchableOpacity>
+                <View
+                  style={[
+                    styles.sliderFill,
+                    { width: `${((deadzone - 0.05) / 0.25) * 100}%`, backgroundColor: accent.primary },
+                  ]}
+                />
+              </View>
             </View>
 
-            {/* Ambient Mouse Speed */}
-            {ambientMouseEnabled && (
-              <View style={styles.tuningSection}>
-                <View style={styles.tuningRowHeader}>
-                  <Text style={styles.tuningSectionLabel}>Ambient Cursor Speed</Text>
-                  <Text style={styles.tuningValueBadge}>{ambientMouseSpeed.toFixed(1)}×</Text>
-                </View>
-                <View style={styles.sliderHitBox} {...ambSpeedPanResponder.panHandlers}>
+            <View style={styles.sliderBlock}>
+              <View style={styles.sliderLabelRow}>
+                <Text style={[styles.sliderLabel, { color: palette.padText }]}>Right Stick Aim Speed</Text>
+                <Text style={[styles.sliderVal, { color: accent.primary }]}>{stickSensitivity.toFixed(1)}×</Text>
+              </View>
+              <View
+                ref={sensTrackRef}
+                onLayout={() => {
+                  sensTrackRef.current?.measure((_x, _y, width, _h, pageX) => {
+                    sensWidthRef.current = width;
+                    sensPageXRef.current = pageX;
+                  });
+                }}
+                style={[styles.sliderTrack, { backgroundColor: palette.tileBg }]}
+                {...sensPan.panHandlers}
+              >
+                <View
+                  style={[
+                    styles.sliderFill,
+                    { width: `${((stickSensitivity - 0.5) / 2.0) * 100}%`, backgroundColor: accent.primary },
+                  ]}
+                />
+              </View>
+            </View>
+
+            <View style={styles.sliderBlock}>
+              <View style={styles.sliderLabelRow}>
+                <Text style={[styles.sliderLabel, { color: palette.padText }]}>Ambient Canvas Touchpad</Text>
+                <TouchableOpacity
+                  style={[
+                    styles.togglePill,
+                    { backgroundColor: ambientMouseEnabled ? accent.primary : palette.tileBg },
+                  ]}
+                  onPress={() => {
+                    const next = !ambientMouseEnabled;
+                    setAmbientMouseEnabled(next);
+                    AsyncStorage.setItem(GAMEPAD_AMB_MOUSE_ENABLED_KEY, String(next)).catch(() => {});
+                    hapticsService.light();
+                  }}
+                >
+                  <Text style={{ color: ambientMouseEnabled ? '#fff' : palette.mutedText, fontSize: 11, fontWeight: '700' }}>
+                    {ambientMouseEnabled ? 'ON' : 'OFF'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {ambientMouseEnabled && (
+                <>
+                  <View style={[styles.sliderLabelRow, { marginTop: 8 }]}>
+                    <Text style={[styles.sliderLabel, { color: palette.mutedText, fontSize: 11 }]}>
+                      Touchpad Speed
+                    </Text>
+                    <Text style={[styles.sliderVal, { color: accent.primary }]}>
+                      {ambientMouseSpeed.toFixed(1)}×
+                    </Text>
+                  </View>
                   <View
                     ref={ambSpeedTrackRef}
-                    style={styles.sliderTrack}
                     onLayout={() => {
-                      ambSpeedTrackRef.current?.measure((_x, _y, width, _height, pageX, _pageY) => {
-                        if (width > 0) {
-                          ambSpeedWidthRef.current = width;
-                          ambSpeedPageXRef.current = pageX;
-                        }
+                      ambSpeedTrackRef.current?.measure((_x, _y, width, _h, pageX) => {
+                        ambSpeedWidthRef.current = width;
+                        ambSpeedPageXRef.current = pageX;
                       });
                     }}
+                    style={[styles.sliderTrack, { backgroundColor: palette.tileBg }]}
+                    {...ambSpeedPan.panHandlers}
                   >
                     <View
                       style={[
                         styles.sliderFill,
-                        { width: `${Math.min(100, Math.max(0, ((ambientMouseSpeed - 0.5) / 2.5) * 100))}%` },
-                      ]}
-                    />
-                    <View
-                      style={[
-                        styles.sliderThumb,
-                        { left: `${Math.min(100, Math.max(0, ((ambientMouseSpeed - 0.5) / 2.5) * 100))}%` },
+                        { width: `${((ambientMouseSpeed - 0.5) / 2.5) * 100}%`, backgroundColor: accent.primary },
                       ]}
                     />
                   </View>
-                </View>
-              </View>
-            )}
-
-            {/* Stick Deadzone */}
-            <View style={styles.tuningSection}>
-              <View style={styles.tuningRowHeader}>
-                <Text style={styles.tuningSectionLabel}>Thumbstick Inner Deadzone</Text>
-                <Text style={styles.tuningValueBadge}>{Math.round(deadzone * 100)}%</Text>
-              </View>
-              <View style={styles.sliderHitBox} {...deadzonePanResponder.panHandlers}>
-                <View
-                  ref={deadzoneTrackRef}
-                  style={styles.sliderTrack}
-                  onLayout={() => {
-                    deadzoneTrackRef.current?.measure((_x, _y, width, _height, pageX, _pageY) => {
-                      if (width > 0) {
-                        deadzoneWidthRef.current = width;
-                        deadzonePageXRef.current = pageX;
-                      }
-                    });
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.sliderFill,
-                      { width: `${Math.min(100, Math.max(0, ((deadzone - 0.05) / 0.25) * 100))}%` },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.sliderThumb,
-                      { left: `${Math.min(100, Math.max(0, ((deadzone - 0.05) / 0.25) * 100))}%` },
-                    ]}
-                  />
-                </View>
-              </View>
-            </View>
-
-            {/* Aim Sensitivity */}
-            <View style={styles.tuningSection}>
-              <View style={styles.tuningRowHeader}>
-                <Text style={styles.tuningSectionLabel}>Stick Aim Sensitivity</Text>
-                <Text style={styles.tuningValueBadge}>{stickSensitivity.toFixed(1)}×</Text>
-              </View>
-              <View style={styles.sliderHitBox} {...sensPanResponder.panHandlers}>
-                <View
-                  ref={sensTrackRef}
-                  style={styles.sliderTrack}
-                  onLayout={() => {
-                    sensTrackRef.current?.measure((_x, _y, width, _height, pageX, _pageY) => {
-                      if (width > 0) {
-                        sensWidthRef.current = width;
-                        sensPageXRef.current = pageX;
-                      }
-                    });
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.sliderFill,
-                      { width: `${Math.min(100, Math.max(0, ((stickSensitivity - 0.5) / 2.0) * 100))}%` },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.sliderThumb,
-                      { left: `${Math.min(100, Math.max(0, ((stickSensitivity - 0.5) / 2.0) * 100))}%` },
-                    ]}
-                  />
-                </View>
-              </View>
+                </>
+              )}
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
 
-      {/* Live Rebinding Modal */}
+      {/* ================= QUICK TEXT INPUT MODAL ================= */}
+      <Modal
+        visible={isQuickTextOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsQuickTextOpen(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalBackdrop}
+          activeOpacity={1}
+          onPress={() => setIsQuickTextOpen(false)}
+        >
+          <TouchableOpacity
+            style={[styles.dashboardCard, { backgroundColor: palette.modalBg, borderColor: palette.padBorder }]}
+            activeOpacity={1}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: palette.padText }]}>Quick Type to Host</Text>
+              <TouchableOpacity onPress={() => setIsQuickTextOpen(false)}>
+                <Text style={[styles.modalClose, { color: palette.mutedText }]}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={[
+                styles.quickInput,
+                { color: palette.padText, backgroundColor: palette.tileBg, borderColor: palette.padBorder },
+              ]}
+              placeholder="Type text and press Send..."
+              placeholderTextColor={palette.mutedText}
+              value={quickText}
+              onChangeText={setQuickText}
+              autoFocus
+              returnKeyType="send"
+              onSubmitEditing={() => {
+                if (quickText.trim()) {
+                  socketService.text(quickText);
+                  setQuickText('');
+                }
+                setIsQuickTextOpen(false);
+              }}
+            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+              <TouchableOpacity
+                style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                onPress={() => {
+                  socketService.key('enter', 'tap');
+                  hapticsService.light();
+                }}
+              >
+                <Text style={[styles.quickActionText, { color: palette.padText }]}>Send Enter ↵</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.quickActionBtn, { backgroundColor: accent.primary, borderColor: accent.primary }]}
+                onPress={() => {
+                  if (quickText.trim()) {
+                    socketService.text(quickText);
+                    setQuickText('');
+                  }
+                  setIsQuickTextOpen(false);
+                }}
+              >
+                <Text style={[styles.quickActionText, { color: '#fff' }]}>Send Text</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
       <RebindModal
         visible={rebindModalVisible}
         binding={rebindTarget}
-        onSave={saveBinding}
         onClose={() => setRebindModalVisible(false)}
+        onSave={saveBinding}
       />
     </View>
   );
@@ -1111,774 +1858,288 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0b10',
-    paddingHorizontal: 6,
-    paddingTop: 2,
-    paddingBottom: 4,
+    position: 'relative',
+    paddingHorizontal: 10,
+    paddingTop: 6,
+    paddingBottom: 8,
   },
   containerFullscreen: {
-    paddingHorizontal: 2,
-    paddingTop: 1,
-    paddingBottom: 2,
+    paddingHorizontal: 14,
+    paddingTop: 8,
   },
-
-  // Header Toolbar
-  headerToolbar: {
+  topBar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 4,
+    justifyContent: 'space-between',
+    zIndex: 30,
     marginBottom: 4,
   },
-  headerLeftGroup: {
+  editBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    zIndex: 30,
+    marginBottom: 4,
+  },
+  editBannerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    flex: 1,
+    marginRight: 8,
+  },
+  topBarLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  headerRightGroup: {
+  topBarRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
-  presetPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#161824',
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(59, 130, 246, 0.3)',
-  },
-  presetPillIcon: {
-    fontSize: 12,
-  },
-  presetPillText: {
-    color: '#93c5fd',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.2,
-  },
-  presetPillArrow: {
-    color: '#60a5fa',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  headerPill: {
-    backgroundColor: '#161824',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  headerPillText: {
-    color: '#cbd5e1',
-    fontSize: 10.5,
-    fontWeight: '700',
-  },
-  orientationPillActive: {
-    backgroundColor: 'rgba(59, 130, 246, 0.2)',
-    borderColor: '#3b82f6',
-  },
-  orientationPillTextActive: {
-    color: '#60a5fa',
-  },
-  ambIndicatorBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.25)',
-  },
-  ambDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#10b981',
-  },
-  ambText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#34d399',
-  },
-
-  // Top Shoulder Section
-  shoulderSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#12141f',
-    borderRadius: 12,
-    padding: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 6,
-  },
-  shoulderPod: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  shoulderBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+  topPill: {
     paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
     borderWidth: 1,
   },
-  triggerBtn: {
-    backgroundColor: '#191c2b',
-    borderColor: 'rgba(96, 165, 250, 0.25)',
-  },
-  bumperBtn: {
-    backgroundColor: '#161824',
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  triggerActive: {
-    backgroundColor: 'rgba(59, 130, 246, 0.35)',
-    borderColor: '#60a5fa',
-    transform: [{ scale: 0.96 }],
-  },
-  bumperActive: {
-    backgroundColor: 'rgba(79, 140, 255, 0.3)',
-    borderColor: '#60a5fa',
-    transform: [{ scale: 0.96 }],
-  },
-  triggerBadge: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#60a5fa',
-    backgroundColor: 'rgba(96, 165, 250, 0.15)',
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  bumperBadge: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#93c5fd',
-    backgroundColor: 'rgba(147, 197, 253, 0.15)',
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  shoulderBtnText: {
-    color: '#e2e8f0',
-    fontSize: 10.5,
+  topPillText: {
+    fontSize: 11,
     fontWeight: '700',
   },
-
-  // System Navigation Center
-  systemNavCenter: {
+  pageDotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  systemNavBtn: {
+  centerControlPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#1a1c28',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 7,
+    gap: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
-  systemNavBtnActive: {
-    backgroundColor: 'rgba(59, 130, 246, 0.25)',
-    borderColor: '#60a5fa',
+  pillDivider: {
+    width: 1,
+    height: 14,
   },
-  systemNavIcon: {
-    color: '#94a3b8',
-    fontSize: 10,
-    fontWeight: '800',
+  pageDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1.5,
   },
-  systemNavText: {
-    color: '#cbd5e1',
-    fontSize: 9.5,
-    fontWeight: '700',
-  },
-  consoleLogoBadge: {
+  signalRing: {
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: '#1e2130',
-    justifyContent: 'center',
+    borderWidth: 1.5,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    justifyContent: 'center',
   },
-  logoDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#3b82f6',
+  signalCore: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
-
-  // Ambient Canvas Wrapper (Intercepts touches on negative space)
-  ambientCanvasWrapper: {
+  stage: {
     flex: 1,
     position: 'relative',
   },
-
-  // ================= PORTRAIT CONSOLE STYLES =================
-  consoleBodyPortrait: {
-    flex: 1,
-    justifyContent: 'space-between',
-    paddingVertical: 4,
-  },
-  portraitGrid: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-  },
-  portraitColumn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    height: '100%',
-  },
-  portraitCell: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 4,
-  },
-  portraitFooter: {
-    alignItems: 'center',
-    paddingVertical: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  portraitFooterText: {
-    fontSize: 9.5,
-    color: '#64748b',
-    fontWeight: '600',
-    letterSpacing: 0.3,
-  },
-
-  // ================= LANDSCAPE CONSOLE STYLES =================
-  consoleBodyLandscape: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  wingLandscape: {
-    width: 155,
-    height: '100%',
-    justifyContent: 'space-evenly',
-    alignItems: 'center',
-  },
-  wingCell: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centerBridgeLandscape: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bridgeInfoPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-  },
-  bridgeInfoText: {
-    color: '#64748b',
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  bridgeSubText: {
-    color: '#475569',
-    fontSize: 8.5,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-
-  // Pro Console Jewel Style ABXY Diamond
-  diamondGrid: {
-    width: 126,
-    height: 126,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  diamondMidRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
-    marginVertical: 3,
-  },
-  jewelBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#181a24',
-    borderWidth: 2,
-    borderBottomWidth: 3.5,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.5,
-    shadowRadius: 4,
-  },
-  btnA: {
-    borderColor: '#22c55e',
-    borderBottomColor: '#15803d',
-    backgroundColor: '#13231a',
-  },
-  btnAActive: {
-    backgroundColor: '#22c55e',
-    borderColor: '#4ade80',
-    transform: [{ translateY: 2 }, { scale: 0.95 }],
-  },
-  btnB: {
-    borderColor: '#ef4444',
-    borderBottomColor: '#b91c1c',
-    backgroundColor: '#251417',
-  },
-  btnBActive: {
-    backgroundColor: '#ef4444',
-    borderColor: '#f87171',
-    transform: [{ translateY: 2 }, { scale: 0.95 }],
-  },
-  btnX: {
-    borderColor: '#3b82f6',
-    borderBottomColor: '#1d4ed8',
-    backgroundColor: '#131b2c',
-  },
-  btnXActive: {
-    backgroundColor: '#3b82f6',
-    borderColor: '#60a5fa',
-    transform: [{ translateY: 2 }, { scale: 0.95 }],
-  },
-  btnY: {
-    borderColor: '#f59e0b',
-    borderBottomColor: '#b45309',
-    backgroundColor: '#261e12',
-  },
-  btnYActive: {
-    backgroundColor: '#f59e0b',
-    borderColor: '#fbbf24',
-    transform: [{ translateY: 2 }, { scale: 0.95 }],
-  },
-  jewelBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-  },
-  textA: { color: '#4ade80' },
-  textB: { color: '#f87171' },
-  textX: { color: '#60a5fa' },
-  textY: { color: '#fbbf24' },
-
-  // FPS Aim Surface Styles
-  fpsAimContainer: {
-    width: '95%',
-    height: 200,
-    backgroundColor: '#12141f',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(96, 165, 250, 0.25)',
-    justifyContent: 'space-between',
-    padding: 8,
-    overflow: 'hidden',
-  },
-  fpsReticle: {
-    alignItems: 'center',
-    paddingTop: 8,
-  },
-  fpsReticleText: {
-    color: '#60a5fa',
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-  },
-  fpsActionStrip: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    gap: 4,
-  },
-  fpsActionBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  fpsActionText: {
-    color: '#cbd5e1',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-
-  // Arcade Styles
-  arcadeGrid: {
-    gap: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  arcadeRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  arcadeBtn: {
+  linkCircleBtn: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#1e2130',
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  arcadeBtnHeavy: {
-    borderColor: '#f59e0b',
-  },
-  arcadeBtnText: {
-    color: '#f8fafc',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-
-  // Racing Pedals Styles
-  racingContainer: {
-    width: '95%',
-    alignItems: 'center',
-    gap: 8,
-  },
-  pedalsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    width: '100%',
-    justifyContent: 'center',
-  },
-  pedalBtn: {
-    width: 64,
-    height: 100,
-    borderRadius: 10,
-    borderWidth: 2,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 6,
   },
-  brakePedal: {
-    backgroundColor: '#201316',
-    borderColor: '#ef4444',
-  },
-  gasPedal: {
-    backgroundColor: '#132018',
-    borderColor: '#22c55e',
-  },
-  pedalBadge: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#94a3b8',
-    marginBottom: 4,
-  },
-  pedalTitle: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: 0.5,
-  },
-  racingGearRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  racingGearBtn: {
-    backgroundColor: '#1a1c28',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
+  linkStatusPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 3,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
-  racingGearText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#cbd5e1',
+  linkStatusText: {
+    fontSize: 10,
+    fontWeight: '700',
   },
-  nitroBtn: {
-    backgroundColor: '#251b10',
-    borderColor: '#f59e0b',
-  },
-  nitroText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#fbbf24',
-  },
-
-  // Preset Selection Modal
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.78)',
-    justifyContent: 'center',
+  matteCircle: {
+    borderWidth: 1.5,
     alignItems: 'center',
-    padding: 16,
-  },
-  presetModalCard: {
-    width: '100%',
-    maxWidth: 400,
-    maxHeight: '82%',
-    backgroundColor: '#141622',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    padding: 18,
-    elevation: 20,
+    justifyContent: 'center',
+    elevation: 4,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.7,
-    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
   },
-  modalHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 14,
+  matteLabel: {
+    fontSize: 14,
+    fontWeight: '800',
   },
-  modalTitleBox: {
-    flex: 1,
+  smallLabel: {
+    fontSize: 11.5,
+    fontWeight: '800',
   },
-  modalTitle: {
+  microLabel: {
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  arrowSteerLabel: {
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  horizontalScrollBar: {
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scrollHintText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  verticalScrollPill: {
+    width: 34,
+    height: 82,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scrollPillText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#ffffff',
   },
-  modalSubtitle: {
-    fontSize: 11,
-    color: '#94a3b8',
-    marginTop: 2,
-  },
-  modalCloseBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalCloseText: {
-    color: '#9ca3af',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  presetList: {
-    marginTop: 4,
-  },
-  presetCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1b1d2c',
+  mouseWideBtn: {
+    height: 46,
     borderRadius: 12,
-    padding: 12,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
-  },
-  presetCardSelected: {
-    borderColor: '#3b82f6',
-    backgroundColor: 'rgba(59, 130, 246, 0.12)',
-  },
-  presetCardIcon: {
-    fontSize: 22,
-    marginRight: 12,
-  },
-  presetCardContent: {
-    flex: 1,
-  },
-  presetCardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 2,
-  },
-  presetCardTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#f8fafc',
-  },
-  presetCardTitleSelected: {
-    color: '#60a5fa',
-  },
-  presetBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  presetBadgeText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#94a3b8',
-  },
-  presetCardDescription: {
-    fontSize: 11,
-    color: '#64748b',
-    lineHeight: 14,
-  },
-  selectedCheck: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#3b82f6',
+    borderWidth: 1.5,
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 8,
   },
-  selectedCheckText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '900',
+  mouseBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
-
-  // Tuning Card
-  tuningCard: {
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  dashboardCard: {
     width: '100%',
-    maxWidth: 360,
-    backgroundColor: '#161722',
+    maxWidth: 420,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
     padding: 18,
-    elevation: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.7,
-    shadowRadius: 28,
   },
-  tuningHeader: {
+  modalHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 14,
   },
-  tuningTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
   },
-  tuningTitle: {
-    fontSize: 15,
+  modalClose: {
+    fontSize: 18,
     fontWeight: '700',
-    color: '#ffffff',
+    paddingHorizontal: 6,
   },
-  tuningCloseBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tuningCloseText: {
-    color: '#9ca3af',
+  sectionLabel: {
     fontSize: 12,
-    fontWeight: '600',
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    fontWeight: '700',
     marginBottom: 8,
   },
-  toggleLabel: {
+  builtInGrid: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  builtInTile: {
+    flex: 1,
+    aspectRatio: 1,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    padding: 6,
+  },
+  builtInTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  quickActionRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  quickActionBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  quickActionText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#f1f5f9',
   },
-  toggleSubtext: {
-    fontSize: 9.5,
-    color: '#64748b',
-    marginTop: 1,
-  },
-  togglePill: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  togglePillActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    borderColor: '#10b981',
-  },
-  togglePillText: {
+  tipText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#94a3b8',
+    marginTop: 12,
+    lineHeight: 16,
   },
-  togglePillTextActive: {
-    color: '#34d399',
+  sliderBlock: {
+    marginBottom: 14,
   },
-  tuningSection: {
-    marginVertical: 6,
-  },
-  tuningRowHeader: {
+  sliderLabelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 5,
+    marginBottom: 6,
   },
-  tuningSectionLabel: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#cbd5e1',
-  },
-  tuningValueBadge: {
-    fontSize: 12,
+  sliderLabel: {
+    fontSize: 13,
     fontWeight: '700',
-    color: '#60a5fa',
   },
-  sliderHitBox: {
-    height: 32,
-    justifyContent: 'center',
+  sliderVal: {
+    fontSize: 12,
+    fontWeight: '800',
   },
   sliderTrack: {
-    height: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 3,
-    position: 'relative',
-    justifyContent: 'center',
+    height: 12,
+    borderRadius: 6,
+    overflow: 'hidden',
   },
   sliderFill: {
     height: '100%',
-    backgroundColor: '#3b82f6',
-    borderRadius: 3,
+    borderRadius: 6,
   },
-  sliderThumb: {
-    position: 'absolute',
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#ffffff',
-    borderWidth: 3,
-    borderColor: '#3b82f6',
-    marginLeft: -9,
-    elevation: 3,
+  togglePill: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  quickInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
   },
 });

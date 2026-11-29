@@ -20,6 +20,7 @@ import { socketService, ConnectionStatus } from '../services/SocketService';
 import { discoveryService, DiscoveredHost } from '../services/DiscoveryService';
 import { autoConnectService } from '../services/AutoConnectService';
 import { hapticsService } from '../services/HapticsService';
+import { OFFICIAL_DOWNLOAD_URL } from '../config/websiteConfig';
 
 const RECENT_SERVERS_KEY = '@remote_mouse_recent_servers';
 
@@ -156,9 +157,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({ visible, onClo
     discoveryService.rescan();
   };
 
-  // Derive PC Server download URL based on discovered host or manual IP
-  const hostIp = discoveredHosts.length > 0 ? discoveredHosts[0].ip : ip.trim();
-  const serverDownloadUrl = hostIp ? `http://${hostIp}:8080/RemoteMouseServer.exe` : 'http://<PC_IP>:8080/RemoteMouseServer.exe';
+  const serverDownloadUrl = OFFICIAL_DOWNLOAD_URL;
 
   const handleShareLink = async () => {
     hapticsService.light();

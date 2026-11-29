@@ -121,17 +121,24 @@ function AppContent() {
   const handleSelectBottomTab = (tab: BottomNavTab) => {
     setBottomTab(tab);
     setCurrentDeck(null);
+    setIsFullscreen(false);
     setSettingsSubViewActive(false);
   };
 
-  const deckTabs: { id: ControlDeckType; label: string }[] = [
+  const deckTabs: { id: 'touchpad' | 'keyboard'; label: string }[] = [
     { id: 'touchpad', label: 'Trackpad' },
     { id: 'keyboard', label: 'Keyboard' },
-    { id: 'gamepad', label: 'Gamepad' },
-    { id: 'media', label: 'Media' },
-    { id: 'presentation', label: 'Slides' },
-    { id: 'shortcuts', label: 'Macros' },
   ];
+
+  const isTrackpadOrKeyboard = currentDeck === 'touchpad' || currentDeck === 'keyboard';
+  const deckTitleMap: Record<ControlDeckType, string> = {
+    touchpad: 'Trackpad',
+    keyboard: 'Keyboard',
+    gamepad: 'Gamepad',
+    media: 'Media Controls',
+    presentation: 'Slides & Presenter',
+    shortcuts: 'Quick Macros',
+  };
 
   const renderDeckIcon = (deck: ControlDeckType, active: boolean, accentColor: string) => {
     const iconColor = active ? accentColor : tokens.textMuted;
@@ -214,21 +221,26 @@ function AppContent() {
               serverName={socketService.getServerName()}
               serverIp={socketService.getHostIp()}
               latency={latency}
-              onOpenDeck={(deck) => setCurrentDeck(deck)}
+              onOpenDeck={(deck) => {
+                setCurrentDeck(deck);
+                if (deck === 'gamepad') {
+                  setIsFullscreen(true);
+                }
+              }}
               onOpenServerSwitcher={() => setSwitcherDrawerVisible(true)}
               accentColor={currentAccent.primary}
             />
           ) : (
             /* Active Control Deck View */
-            <View style={[styles.deckContainer, { backgroundColor: tokens.bgObsidian }]}>
-              {/* Top Quick Deck Switcher & Hub Return Ribbon - Hidden in Fullscreen */}
-              {!isFullscreen && (
+            <View style={[styles.deckContainer, { backgroundColor: isDark ? '#1e1e20' : tokens.bgObsidian }]}>
+              {/* Top Navigation Bar: Only Trackpad <-> Keyboard switcher when in Trackpad/Keyboard; minimal Back header for Media/Slides/Macros; hidden in Gamepad */}
+              {!isFullscreen && currentDeck !== 'gamepad' && (
                 <View
                   style={[
                     styles.deckSwitcherHeader,
                     {
-                      backgroundColor: tokens.bgSurface,
-                      borderBottomColor: tokens.borderSubtle,
+                      backgroundColor: isDark ? '#242427' : '#ffffff',
+                      borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.1)',
                     },
                   ]}
                 >
@@ -236,10 +248,8 @@ function AppContent() {
                     style={[
                       styles.hubReturnBtn,
                       {
-                        backgroundColor: isDark
-                          ? 'rgba(255, 255, 255, 0.08)'
-                          : 'rgba(0, 0, 0, 0.05)',
-                        borderColor: tokens.borderSubtle,
+                        backgroundColor: isDark ? '#323236' : '#f1f5f9',
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.12)',
                       },
                     ]}
                     onPress={() => {
@@ -248,46 +258,63 @@ function AppContent() {
                     }}
                     activeOpacity={0.8}
                   >
-                    <Svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={tokens.textSecondary} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <Svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={isDark ? '#e5e5ea' : '#0f172a'} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                       <Path d="M19 12H5M12 19l-7-7 7-7" />
                     </Svg>
-                    <Text style={[styles.hubReturnText, { color: tokens.textWhite }]}>Hub</Text>
+                    <Text style={[styles.hubReturnText, { color: isDark ? '#e5e5ea' : '#0f172a' }]}>Back</Text>
                   </TouchableOpacity>
 
-                  <View style={styles.deckPillsScroll}>
-                    {deckTabs.map((dt) => {
-                      const isActive = currentDeck === dt.id;
-                      return (
-                        <TouchableOpacity
-                          key={dt.id}
-                          style={[
-                            styles.deckPill,
-                            {
-                              backgroundColor: isDark
-                                ? 'rgba(255, 255, 255, 0.03)'
-                                : 'rgba(0, 0, 0, 0.04)',
-                            },
-                            isActive && [
-                              styles.deckPillActive,
-                              { backgroundColor: currentAccent.bgSoft, borderColor: currentAccent.border },
-                            ],
-                          ]}
-                          onPress={() => {
-                            hapticsService.light();
-                            setCurrentDeck(dt.id);
-                          }}
-                          activeOpacity={0.8}
-                        >
-                          {renderDeckIcon(dt.id, isActive, currentAccent.primary)}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
+                  {isTrackpadOrKeyboard ? (
+                    <View
+                      style={[
+                        styles.segmentedSwitcher,
+                        {
+                          backgroundColor: isDark ? '#18181b' : '#f1f5f9',
+                          borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.1)',
+                        },
+                      ]}
+                    >
+                      {deckTabs.map((dt) => {
+                        const isActive = currentDeck === dt.id;
+                        return (
+                          <TouchableOpacity
+                            key={dt.id}
+                            style={[
+                              styles.deckPill,
+                              isActive && {
+                                backgroundColor: isDark ? '#3f3f46' : '#ffffff',
+                                borderColor: isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(15, 23, 42, 0.16)',
+                              },
+                            ]}
+                            onPress={() => {
+                              hapticsService.light();
+                              setCurrentDeck(dt.id);
+                            }}
+                            activeOpacity={0.8}
+                          >
+                            {renderDeckIcon(dt.id, isActive, isDark ? '#ffffff' : '#0f172a')}
+                            <Text
+                              style={[
+                                styles.deckPillLabel,
+                                { color: isActive ? (isDark ? '#ffffff' : '#0f172a') : tokens.textMuted },
+                              ]}
+                            >
+                              {dt.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ) : (
+                    <Text style={[styles.deckOnlyTitle, { color: isDark ? '#e5e5ea' : '#0f172a' }]}>
+                      {deckTitleMap[currentDeck]}
+                    </Text>
+                  )}
                 </View>
               )}
 
-              {/* Persistent Dedicated Server Switcher Bar - Hidden in Fullscreen */}
-              {!isFullscreen && (
+              {/* Persistent Dedicated Server Switcher Bar - Hidden in Fullscreen & Gamepad */}
+              {!isFullscreen && currentDeck !== 'gamepad' && (
                 <ServerSwitcherBar
                   status={connectionStatus}
                   serverName={socketService.getServerName()}
@@ -316,6 +343,10 @@ function AppContent() {
                   <GamepadScreen
                     isFullscreen={isFullscreen}
                     onToggleFullscreen={toggleFullscreen}
+                    onBackToDashboard={() => {
+                      setIsFullscreen(false);
+                      setCurrentDeck(null);
+                    }}
                   />
                 )}
                 {currentDeck === 'media' && (
@@ -434,47 +465,56 @@ const styles = StyleSheet.create({
   deckSwitcherHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-    backgroundColor: CyberTokens.bgSurface,
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
     borderBottomWidth: 1,
-    borderBottomColor: CyberTokens.borderSubtle,
-    gap: 6,
+    gap: 10,
   },
   hubReturnBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: CyberTokens.borderSubtle,
-    gap: 4,
+    gap: 5,
   },
   hubReturnText: {
-    color: '#cbd5e1',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
-  deckPillsScroll: {
+  segmentedSwitcher: {
     flex: 1,
+    maxWidth: 320,
     flexDirection: 'row',
     alignItems: 'center',
+    padding: 3,
+    borderRadius: 999,
+    borderWidth: 1,
     gap: 4,
   },
   deckPill: {
     flex: 1,
-    height: 34,
-    borderRadius: 8,
+    flexDirection: 'row',
+    height: 32,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    gap: 6,
   },
-  deckPillActive: {
-    borderWidth: 1,
+  deckPillLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  deckOnlyTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'right',
+    paddingRight: 4,
   },
   deckBody: {
     flex: 1,

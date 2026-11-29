@@ -9,6 +9,7 @@ import {
   GestureResponderEvent,
   PanResponderGestureState,
   Modal,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Path, Rect, Circle, Defs, Pattern } from 'react-native-svg';
 import { socketService } from '../services/SocketService';
@@ -29,6 +30,8 @@ export const TrackpadScreen: React.FC<TrackpadScreenProps> = ({
   onBack,
 }) => {
   const { isDark, tokens } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
   const [appSettings, setAppSettings] = useState<AppSettings>(settingsService.getSettings());
   const appSettingsRef = useRef<AppSettings>(appSettings);
   appSettingsRef.current = appSettings;
@@ -487,7 +490,7 @@ export const TrackpadScreen: React.FC<TrackpadScreenProps> = ({
         style={[
           styles.macTrackpadFrame,
           {
-            backgroundColor: tokens.bgSurface,
+            backgroundColor: isDark ? '#27272a' : tokens.bgSurface,
             borderColor: tokens.borderSubtle,
           },
           isFullscreen && styles.macTrackpadFrameFullscreen,
@@ -547,6 +550,7 @@ export const TrackpadScreen: React.FC<TrackpadScreenProps> = ({
                   ? 'rgba(255, 255, 255, 0.015)'
                   : 'rgba(0, 0, 0, 0.02)',
               },
+              isLandscape && { height: 46 },
               isFullscreen && styles.seamlessClickBarFullscreen,
             ]}
           >
@@ -989,7 +993,7 @@ const styles = StyleSheet.create({
   dockedInputBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#12141f',
+    backgroundColor: '#27272a',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',

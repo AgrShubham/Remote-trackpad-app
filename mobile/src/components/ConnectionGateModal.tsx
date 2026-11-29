@@ -17,6 +17,7 @@ import { autoConnectService } from '../services/AutoConnectService';
 import { hapticsService } from '../services/HapticsService';
 import { useTheme } from '../theme/ThemeContext';
 import { DarkTokens } from '../theme/cyberTokens';
+import { openOfficialDownloads } from '../config/websiteConfig';
 
 interface ConnectionGateModalProps {
   visible: boolean;
@@ -144,9 +145,9 @@ export const ConnectionGateModal: React.FC<ConnectionGateModalProps> = ({
             {hosts.length === 0 ? (
               <View style={styles.emptyBox}>
                 <ActivityIndicator size="small" color="#3b82f6" style={{ marginBottom: 8 }} />
-                <Text style={styles.emptyText}>Scanning Wi-Fi broadcast for server.py...</Text>
+                <Text style={styles.emptyText}>Scanning Wi-Fi for Windows or Android TV server...</Text>
                 <Text style={styles.emptySubtext}>
-                  Make sure your PC server is running and both devices are on the same Wi-Fi.
+                  Make sure your host server is running and both devices are on the same Wi-Fi.
                 </Text>
               </View>
             ) : (
@@ -190,6 +191,20 @@ export const ConnectionGateModal: React.FC<ConnectionGateModalProps> = ({
               </ScrollView>
             )}
           </View>
+
+          {/* Official Website Server Download Prompt */}
+          <TouchableOpacity
+            style={styles.downloadPromptBtn}
+            onPress={() => {
+              hapticsService.light();
+              openOfficialDownloads();
+            }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.downloadPromptText}>
+              Don&apos;t have the Windows or Android TV server? Download ↗
+            </Text>
+          </TouchableOpacity>
 
           {/* Skip Button */}
           <TouchableOpacity style={styles.skipButton} onPress={handleSkip} activeOpacity={0.8}>
@@ -247,7 +262,7 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: isDark ? '#181b26' : tokens.cardElevated,
+    backgroundColor: isDark ? '#27272a' : tokens.cardElevated,
     borderWidth: 1.5,
     borderColor: '#3b82f6',
     alignItems: 'center',
@@ -271,7 +286,7 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
   },
   listContainer: {
     width: '100%',
-    backgroundColor: isDark ? '#0c0d14' : tokens.cardElevated,
+    backgroundColor: isDark ? '#1e1e20' : tokens.cardElevated,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: tokens.borderSubtle,
@@ -394,6 +409,23 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
   skipButtonSubtext: {
     color: tokens.textMuted,
     fontSize: 10,
+    textAlign: 'center',
+  },
+  downloadPromptBtn: {
+    width: '100%',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.12)' : 'rgba(37, 99, 235, 0.08)',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(59, 130, 246, 0.3)' : 'rgba(37, 99, 235, 0.25)',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  downloadPromptText: {
+    color: tokens.blue,
+    fontSize: 11,
+    fontWeight: '700',
     textAlign: 'center',
   },
   });

@@ -105,7 +105,7 @@ export const ServerSwitcherBar: React.FC<ServerSwitcherBarProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#111219',
+    backgroundColor: '#242427',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.07)',
     paddingVertical: 5,

@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { CyberTokens } from '../theme/cyberTokens';
@@ -296,6 +297,8 @@ export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = ({
   accentColor: propAccentColor,
 }) => {
   const { isDark, tokens, accent } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
   const accentColor = propAccentColor || accent.primary || tokens.cyan;
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
   const [lastExecutedId, setLastExecutedId] = useState<string | null>(null);
@@ -326,7 +329,7 @@ export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = ({
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: tokens.bgObsidian }]}>
+    <View style={[styles.container, { backgroundColor: isDark ? '#1e1e20' : tokens.bgObsidian }]}>
       {/* Top Bar */}
       <View style={[styles.topBar, { backgroundColor: tokens.bgSurface, borderBottomColor: tokens.borderSubtle }]}>
         {onBack && (
@@ -409,7 +412,11 @@ export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = ({
                 key={macro.id}
                 style={[
                   styles.macroCard,
-                  { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle },
+                  {
+                    width: isLandscape ? '31.8%' : '48%',
+                    backgroundColor: isDark ? '#27272a' : tokens.cardBase,
+                    borderColor: tokens.borderSubtle,
+                  },
                   isExecuted && [styles.macroCardExecuted, { borderColor: cardAccent }],
                 ]}
                 onPress={() => handleExecute(macro)}

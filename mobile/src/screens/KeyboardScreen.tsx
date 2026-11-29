@@ -7,6 +7,8 @@ import {
   StyleSheet,
   PanResponder,
   GestureResponderEvent,
+  ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Rect, Circle, Defs, Pattern } from 'react-native-svg';
 import { socketService } from '../services/SocketService';
@@ -27,6 +29,8 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
   onBack,
 }) => {
   const { isDark, tokens } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
   const [typedText, setTypedText] = useState('');
   const [activeDeck, setActiveDeck] = useState<'qwerty' | 'nav'>('qwerty');
   const [isShiftActive, setIsShiftActive] = useState(false);
@@ -338,10 +342,16 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
     }
   };
 
-  return (
-    <View style={[styles.container, { backgroundColor: tokens.bgObsidian }, isFullscreen && styles.containerFullscreen]}>
-      {/* ================= 1. UPPER PRECISION TRACKPAD (flex: 1) ================= */}
-      <View style={[styles.trackpadSection, { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle }]}>
+  const mainContent = (
+    <>
+      {/* ================= 1. UPPER PRECISION TRACKPAD ================= */}
+      <View
+        style={[
+          styles.trackpadSection,
+          { backgroundColor: isDark ? '#27272a' : tokens.cardBase, borderColor: tokens.borderSubtle },
+          isLandscape && { flex: 0, height: 115 },
+        ]}
+      >
         <View style={[styles.touchSurface, { backgroundColor: tokens.bgSurface }]} {...trackpadPanResponder.panHandlers}>
           {/* Subtle Dot Matrix Pattern */}
           <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
@@ -716,6 +726,22 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
           </>
         )}
       </View>
+    </>
+  );
+
+  return (
+    <View style={[styles.container, { backgroundColor: isDark ? '#1e1e20' : tokens.bgObsidian }, isFullscreen && styles.containerFullscreen]}>
+      {isLandscape ? (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 14 }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {mainContent}
+        </ScrollView>
+      ) : (
+        mainContent
+      )}
     </View>
   );
 };
@@ -723,7 +749,7 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0b10',
+    backgroundColor: '#1e1e20',
     paddingHorizontal: 4,
     paddingTop: 2,
     paddingBottom: 4,
@@ -738,7 +764,7 @@ const styles = StyleSheet.create({
   // Upper Precision Trackpad (flex: 1)
   trackpadSection: {
     flex: 1,
-    backgroundColor: '#12141f',
+    backgroundColor: '#27272a',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',

@@ -13,8 +13,9 @@
 
 <br/>
 
-[![Download Windows Server](https://img.shields.io/badge/💻_Download_Windows_Server-RemoteMouseServer.exe-2563eb?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.0.0/RemoteMouseServer.exe)
-[![Download Android App](https://img.shields.io/badge/📱_Download_Android_App-app--release.apk-10b981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.0.0/app-release.apk)
+[![Download Windows Server](https://img.shields.io/badge/💻_Download_Windows_Server-RemoteMouseServer.exe-2563eb?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/RemoteMouseServer.exe)
+[![Download Android App](https://img.shields.io/badge/📱_Download_Android_App-app--release.apk-10b981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/app-release.apk)
+[![Download Android TV Server](https://img.shields.io/badge/📺_Download_Android_TV_Server-android--tv--server.apk-7c3aed?style=for-the-badge&logo=android&logoColor=white)](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/android-tv-server.apk)
 
 <br/>
 
@@ -154,13 +155,13 @@
 
 No Python, Node.js, or complex runtime dependencies required:
 
-1. **Download PC Server for Windows**:
-   - Grab **[RemoteMouseServer.exe](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.0.0/RemoteMouseServer.exe)** (`27.5 MB`).
-   - Double-click to run. It launches quietly in your Windows System Tray and opens a clean status dashboard.
+1. **Download Host Server (Windows or Android TV)**:
+   - **Windows PC**: Grab **[RemoteMouseServer.exe](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/RemoteMouseServer.exe)**. Double-click to launch in your Windows System Tray.
+   - **Android TV**: Grab **[android-tv-server.apk](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/android-tv-server.apk)** or visit the **[Official Downloads Page](https://remotemousewebsite.vercel.app/#downloads)**.
    - *(Optional)* Check **"Start Remote Mouse Server on Windows Boot"** for background readiness.
 
-2. **Download Android App**:
-   - Download **[app-release.apk](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.0.0/app-release.apk)** (`48.5 MB`) directly onto your phone.
+2. **Download Android Mobile App**:
+   - Download **[app-release.apk](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/app-release.apk)** directly onto your phone.
    - Tap **Install** and open the app.
 
 3. **Auto-Pair & Control**:

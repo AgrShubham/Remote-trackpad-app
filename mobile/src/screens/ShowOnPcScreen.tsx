@@ -45,7 +45,7 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: tokens.bgObsidian }]}>
+    <View style={[styles.container, { backgroundColor: isDark ? '#1e1e20' : tokens.bgObsidian }]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Top Header */}
         <View style={styles.header}>

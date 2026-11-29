@@ -16,6 +16,7 @@ import { autoConnectService } from '../services/AutoConnectService';
 import { hapticsService } from '../services/HapticsService';
 import { useTheme } from '../theme/ThemeContext';
 import { DarkTokens } from '../theme/cyberTokens';
+import { openOfficialDownloads } from '../config/websiteConfig';
 
 const RECENT_SERVERS_KEY = '@remote_mouse_recent_servers_v1';
 
@@ -183,7 +184,7 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                 <View style={styles.emptyCard}>
                   <Text style={styles.emptyText}>No other servers broadcasting on LAN</Text>
                   <Text style={styles.emptySubtext}>
-                    Ensure server.py is running with UDP broadcasting active.
+                    Ensure the Windows PC or Android TV server is running on the same Wi-Fi.
                   </Text>
                 </View>
               ) : (
@@ -319,6 +320,26 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                   </TouchableOpacity>
                 </View>
               )}
+            </View>
+
+            {/* Official Website Server Download Prompt */}
+            <View style={styles.websitePromptCard}>
+              <View style={{ flex: 1, marginRight: 10 }}>
+                <Text style={styles.websitePromptTitle}>Need the Windows or Android TV server?</Text>
+                <Text style={styles.websitePromptSub}>
+                  Download the latest host app from our official website
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.websitePromptBtn}
+                onPress={() => {
+                  hapticsService.light();
+                  openOfficialDownloads();
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.websitePromptBtnText}>Get Server ↗</Text>
+              </TouchableOpacity>
             </View>
           </ScrollView>
         </View>
@@ -477,7 +498,7 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     marginBottom: 10,
   },
   emptyCard: {
-    backgroundColor: isDark ? '#181b26' : tokens.cardElevated,
+    backgroundColor: isDark ? '#27272a' : tokens.cardElevated,
     borderRadius: 12,
     padding: 14,
     alignItems: 'center',
@@ -497,7 +518,7 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: isDark ? '#181b26' : tokens.cardElevated,
+    backgroundColor: isDark ? '#27272a' : tokens.cardElevated,
     borderWidth: 1,
     borderColor: tokens.borderSubtle,
     borderRadius: 12,
@@ -555,7 +576,7 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     justifyContent: 'space-between',
     paddingVertical: 10,
     paddingHorizontal: 12,
-    backgroundColor: isDark ? '#161822' : tokens.cardElevated,
+    backgroundColor: isDark ? '#323236' : tokens.cardElevated,
     borderRadius: 10,
     marginBottom: 6,
   },
@@ -590,7 +611,7 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     color: tokens.blue,
   },
   manualCard: {
-    backgroundColor: isDark ? '#161822' : tokens.cardElevated,
+    backgroundColor: isDark ? '#323236' : tokens.cardElevated,
     borderRadius: 12,
     padding: 12,
     marginTop: 8,
@@ -603,7 +624,7 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     letterSpacing: 0.8,
   },
   input: {
-    backgroundColor: isDark ? '#0c0d14' : tokens.bgSurface,
+    backgroundColor: isDark ? '#1e1e20' : tokens.bgSurface,
     borderWidth: 1,
     borderColor: tokens.borderLight,
     borderRadius: 8,
@@ -626,6 +647,39 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
   manualConnectBtnText: {
     color: '#ffffff',
     fontSize: 12,
+    fontWeight: '700',
+  },
+  websitePromptCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.1)' : 'rgba(37, 99, 235, 0.08)',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(59, 130, 246, 0.3)' : 'rgba(37, 99, 235, 0.25)',
+    borderRadius: 14,
+    padding: 12,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  websitePromptTitle: {
+    color: tokens.textWhite,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  websitePromptSub: {
+    color: tokens.textSecondary,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  websitePromptBtn: {
+    backgroundColor: '#2563eb',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  websitePromptBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
     fontWeight: '700',
   },
   });

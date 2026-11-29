@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ScrollView,
   StatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import { CyberTokens } from '../theme/cyberTokens';
@@ -41,48 +42,63 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   accentColor: propAccentColor,
 }) => {
   const { isDark, tokens, toggleTheme, accent } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
+
   const accentColor = propAccentColor || accent.primary;
   const isConnected = connectionStatus === 'connected';
   const isConnecting = connectionStatus === 'connecting';
+
+  // Matte monochromatic surfaces matching the redesigned Gamepad
+  const mono = {
+    bg: isDark ? '#1e1e20' : '#f1f5f9',
+    card: isDark ? '#27272a' : '#ffffff',
+    elevated: isDark ? '#323236' : '#f8fafc',
+    border: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.1)',
+    text: isDark ? '#ececef' : '#0f172a',
+    subtext: isDark ? '#a1a1aa' : '#64748b',
+    icon: isDark ? '#e4e4e7' : '#1e293b',
+  };
 
   const handleDeckPress = (deck: ControlDeckType) => {
     hapticsService.light();
     onOpenDeck(deck);
   };
 
-  const handleQuickAction = (actionName: string, execute: () => void) => {
+  const handleQuickAction = (execute: () => void) => {
     hapticsService.light();
     execute();
   };
 
+  const cardWidth = isLandscape ? '31.8%' : '48%';
+
   return (
-    <View style={[styles.container, { backgroundColor: tokens.bgObsidian }]}>
+    <View style={[styles.container, { backgroundColor: mono.bg }]}>
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={tokens.bgObsidian}
+        backgroundColor={mono.bg}
       />
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isLandscape && { paddingHorizontal: 20, paddingBottom: 96 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Top App Branding Bar with Instant Theme Switcher */}
         <View style={styles.topBar}>
           <View style={styles.titleRow}>
             <View style={[styles.brandDot, { backgroundColor: accentColor }]} />
-            <Text style={[styles.brandTitle, { color: tokens.textWhite }]}>Remote Mouse Pro</Text>
-            <View style={[styles.proBadge, { borderColor: `${accentColor}60` }]}>
-              <Text style={[styles.proBadgeText, { color: accentColor }]}>TURBO UDP</Text>
+            <Text style={[styles.brandTitle, { color: mono.text }]}>Remote Mouse</Text>
+            <View style={[styles.proBadge, { borderColor: mono.border, backgroundColor: mono.elevated }]}>
+              <Text style={[styles.proBadgeText, { color: mono.subtext }]}>PRO</Text>
             </View>
           </View>
 
-          {/* Quick 1-Tap Theme Switcher Pill */}
           <TouchableOpacity
             style={[
               styles.themeToggleBtn,
-              {
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-                borderColor: tokens.borderSubtle,
-              },
+              { backgroundColor: mono.card, borderColor: mono.border },
             ]}
             onPress={() => {
               hapticsService.light();
@@ -92,9 +108,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             focusable={false}
             accessibilityLabel="Switch light and dark theme"
           >
-            <Text style={styles.themeToggleEmoji}>{isDark ? '☀️' : '🌙'}</Text>
-            <Text style={[styles.themeToggleLabel, { color: tokens.textSecondary }]}>
-              {isDark ? 'Light' : 'Dark'}
+            <Text style={[styles.themeToggleLabel, { color: mono.text }]}>
+              {isDark ? '☀ Light' : '☾ Dark'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -103,9 +118,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <TouchableOpacity
           style={[
             styles.heroCard,
-            { backgroundColor: tokens.cardBase },
-            isConnected ? styles.heroCardConnected : styles.heroCardDisconnected,
-            { borderColor: isConnected ? `${accentColor}40` : tokens.borderSubtle },
+            {
+              backgroundColor: mono.card,
+              borderColor: isConnected ? accentColor : mono.border,
+            },
+            isLandscape && styles.heroCardLandscape,
           ]}
           onPress={() => {
             hapticsService.light();
@@ -113,56 +130,56 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           }}
           activeOpacity={0.85}
         >
-          <View style={styles.heroHeaderRow}>
-            <View style={styles.heroLeftIndicator}>
-              <View
-                style={[
-                  styles.heroStatusDot,
-                  isConnected && [styles.dotConnected, { backgroundColor: CyberTokens.statusConnected }],
-                  isConnecting && [styles.dotConnecting, { backgroundColor: CyberTokens.statusConnecting }],
-                  !isConnected && !isConnecting && [styles.dotDisconnected, { backgroundColor: CyberTokens.statusDisconnected }],
-                ]}
-              />
-              <Text style={[styles.heroStatusBadge, { color: tokens.textSecondary }]}>
-                {isConnected
-                  ? 'ONLINE • ZERO-LAG UDP'
-                  : isConnecting
-                  ? 'CONNECTING...'
-                  : 'DISCONNECTED'}
-              </Text>
-            </View>
-
-            {isConnected && (
-              <View style={[styles.latencyTag, { borderColor: tokens.borderSubtle }]}>
-                <Text
+          <View style={isLandscape ? { flex: 1, marginRight: 16 } : undefined}>
+            <View style={styles.heroHeaderRow}>
+              <View style={styles.heroLeftIndicator}>
+                <View
                   style={[
-                    styles.latencyTagText,
-                    { color: latency <= 15 ? CyberTokens.statusConnected : CyberTokens.statusConnecting },
+                    styles.heroStatusDot,
+                    isConnected && { backgroundColor: CyberTokens.statusConnected },
+                    isConnecting && { backgroundColor: CyberTokens.statusConnecting },
+                    !isConnected && !isConnecting && { backgroundColor: CyberTokens.statusDisconnected },
                   ]}
-                >
-                  {latency > 0 ? `${latency}ms` : '<1ms'}
+                />
+                <Text style={[styles.heroStatusBadge, { color: mono.subtext }]}>
+                  {isConnected
+                    ? 'ONLINE • TURBO UDP'
+                    : isConnecting
+                    ? 'CONNECTING...'
+                    : 'DISCONNECTED'}
                 </Text>
               </View>
-            )}
-          </View>
 
-          <View style={styles.heroBody}>
-            <Text style={[styles.heroServerTitle, { color: tokens.textWhite }]} numberOfLines={1}>
-              {isConnected
-                ? serverName || serverIp || 'Connected PC'
-                : 'No PC Connected'}
-            </Text>
-            <Text style={[styles.heroServerSubtitle, { color: tokens.textSecondary }]} numberOfLines={1}>
-              {isConnected
-                ? `Active Target: ${serverIp || 'Localhost'}:${socketService.getPort()}`
-                : 'Tap here to scan network or switch host PC'}
-            </Text>
+              {isConnected && (
+                <View style={[styles.latencyTag, { borderColor: mono.border, backgroundColor: mono.elevated }]}>
+                  <Text
+                    style={[
+                      styles.latencyTagText,
+                      { color: latency <= 15 ? CyberTokens.statusConnected : CyberTokens.statusConnecting },
+                    ]}
+                  >
+                    {latency > 0 ? `${latency}ms` : '<1ms'}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.heroBody}>
+              <Text style={[styles.heroServerTitle, { color: mono.text }]} numberOfLines={1}>
+                {isConnected ? serverName || serverIp || 'Connected Host' : 'No Host Connected'}
+              </Text>
+              <Text style={[styles.heroServerSubtitle, { color: mono.subtext }]} numberOfLines={1}>
+                {isConnected
+                  ? `${serverIp || 'Localhost'}:${socketService.getPort()}`
+                  : 'Tap to scan Wi-Fi or switch Windows / Android TV host'}
+              </Text>
+            </View>
           </View>
 
           <View style={styles.heroFooter}>
-            <View style={[styles.heroActionBtn, { backgroundColor: `${accentColor}20` }]}>
-              <Text style={[styles.heroActionBtnText, { color: accentColor }]}>
-                {isConnected ? 'Switch Server ⇄' : 'Scan & Connect 📡'}
+            <View style={[styles.heroActionBtn, { backgroundColor: mono.elevated, borderColor: mono.border, borderWidth: 1 }]}>
+              <Text style={[styles.heroActionBtnText, { color: mono.text }]}>
+                {isConnected ? 'Switch Host ⇄' : 'Scan & Connect'}
               </Text>
             </View>
           </View>
@@ -170,174 +187,189 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         {/* Section Title: Control Decks */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: tokens.textWhite }]}>Control Decks</Text>
-          <Text style={[styles.sectionSubtitle, { color: tokens.textMuted }]}>Select an interface to pilot your PC</Text>
+          <Text style={[styles.sectionTitle, { color: mono.text }]}>Control Decks</Text>
+          <Text style={[styles.sectionSubtitle, { color: mono.subtext }]}>
+            Select a surface to pilot your PC or TV
+          </Text>
         </View>
 
-        {/* Bento Grid: 2 columns */}
+        {/* Adaptive Bento Grid: 2 columns Portrait, 3 columns Landscape */}
         <View style={styles.bentoGrid}>
-          {/* 1. Touchpad Deck */}
+          {/* 1. Touchpad */}
           <TouchableOpacity
-            style={[styles.bentoCard, { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle }]}
+            style={[styles.bentoCard, { width: cardWidth, backgroundColor: mono.card, borderColor: mono.border }]}
             onPress={() => handleDeckPress('touchpad')}
             activeOpacity={0.8}
           >
-            <View style={[styles.bentoIconBox, { backgroundColor: `${accentColor}18` }]}>
-              <Svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                <Rect x="3" y="3" width="18" height="18" rx="4" stroke={accentColor} strokeWidth="2" />
-                <Path d="M12 15v6M3 15h18" stroke={accentColor} strokeWidth="1.8" />
+            <View style={[styles.bentoIconBox, { backgroundColor: mono.elevated }]}>
+              <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <Rect x="3" y="3" width="18" height="18" rx="4" stroke={mono.icon} strokeWidth="2" />
+                <Path d="M12 15v6M3 15h18" stroke={mono.icon} strokeWidth="1.8" />
               </Svg>
             </View>
-            <Text style={[styles.bentoTitle, { color: tokens.textWhite }]}>Touchpad</Text>
-            <Text style={[styles.bentoDescription, { color: tokens.textSecondary }]}>
-              Precision trackpad, scroll slider & direct typing
+            <Text style={[styles.bentoTitle, { color: mono.text }]}>Touchpad</Text>
+            <Text style={[styles.bentoDescription, { color: mono.subtext }]} numberOfLines={2}>
+              Precision cursor, scroll &amp; quick keyboard toggle
             </Text>
-            <View style={[styles.bentoPillTag, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)' }]}>
-              <Text style={[styles.bentoPillText, { color: accentColor }]}>Instant UDP</Text>
+            <View style={[styles.bentoPillTag, { backgroundColor: mono.elevated }]}>
+              <Text style={[styles.bentoPillText, { color: mono.subtext }]}>UDP Stream</Text>
             </View>
           </TouchableOpacity>
 
-          {/* 2. Keyboard Deck */}
+          {/* 2. Keyboard */}
           <TouchableOpacity
-            style={[styles.bentoCard, { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle }]}
+            style={[styles.bentoCard, { width: cardWidth, backgroundColor: mono.card, borderColor: mono.border }]}
             onPress={() => handleDeckPress('keyboard')}
             activeOpacity={0.8}
           >
-            <View style={[styles.bentoIconBox, { backgroundColor: `${CyberTokens.blue}18` }]}>
-              <Svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                <Rect x="2" y="5" width="20" height="14" rx="3" stroke={CyberTokens.blue} strokeWidth="2" />
-                <Path d="M6 9h1M10 9h1M14 9h1M18 9h1M6 13h1M10 13h4M17 13h1" stroke={CyberTokens.blue} strokeWidth="2" strokeLinecap="round" />
+            <View style={[styles.bentoIconBox, { backgroundColor: mono.elevated }]}>
+              <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <Rect x="2" y="5" width="20" height="14" rx="3" stroke={mono.icon} strokeWidth="2" />
+                <Path d="M6 9h1M10 9h1M14 9h1M18 9h1M6 13h1M10 13h4M17 13h1" stroke={mono.icon} strokeWidth="2" strokeLinecap="round" />
               </Svg>
             </View>
-            <Text style={[styles.bentoTitle, { color: tokens.textWhite }]}>Keyboard</Text>
-            <Text style={[styles.bentoDescription, { color: tokens.textSecondary }]}>
-              Full QWERTY layout with Mini-Touchpad
+            <Text style={[styles.bentoTitle, { color: mono.text }]}>Keyboard</Text>
+            <Text style={[styles.bentoDescription, { color: mono.subtext }]} numberOfLines={2}>
+              Full QWERTY deck with modifiers &amp; trackpad
             </Text>
-            <View style={[styles.bentoPillTag, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)' }]}>
-              <Text style={[styles.bentoPillText, { color: CyberTokens.blue }]}>PC Keys</Text>
+            <View style={[styles.bentoPillTag, { backgroundColor: mono.elevated }]}>
+              <Text style={[styles.bentoPillText, { color: mono.subtext }]}>PC &amp; TV Keys</Text>
             </View>
           </TouchableOpacity>
 
-          {/* 3. Gamepad Deck */}
+          {/* 3. Gamepad */}
           <TouchableOpacity
-            style={[styles.bentoCard, { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle }]}
+            style={[styles.bentoCard, { width: cardWidth, backgroundColor: mono.card, borderColor: mono.border }]}
             onPress={() => handleDeckPress('gamepad')}
             activeOpacity={0.8}
           >
-            <View style={[styles.bentoIconBox, { backgroundColor: `${CyberTokens.amber}18` }]}>
-              <Svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                <Rect x="2" y="6" width="20" height="12" rx="6" stroke={CyberTokens.amber} strokeWidth="2" />
-                <Path d="M6 12h4M8 10v4M15 11h.01M17 13h.01" stroke={CyberTokens.amber} strokeWidth="2" strokeLinecap="round" />
+            <View style={[styles.bentoIconBox, { backgroundColor: mono.elevated }]}>
+              <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <Rect x="2" y="6" width="20" height="12" rx="6" stroke={mono.icon} strokeWidth="2" />
+                <Path d="M6 12h4M8 10v4M15 11h.01M17 13h.01" stroke={mono.icon} strokeWidth="2" strokeLinecap="round" />
               </Svg>
             </View>
-            <Text style={[styles.bentoTitle, { color: tokens.textWhite }]}>Gamepad</Text>
-            <Text style={[styles.bentoDescription, { color: tokens.textSecondary }]}>
-              Dual analog sticks, D-pad & shoulder triggers
+            <Text style={[styles.bentoTitle, { color: mono.text }]}>Gamepad</Text>
+            <Text style={[styles.bentoDescription, { color: mono.subtext }]} numberOfLines={2}>
+              Customizable layouts, sticks, combat &amp; racing
             </Text>
-            <View style={[styles.bentoPillTag, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)' }]}>
-              <Text style={[styles.bentoPillText, { color: CyberTokens.amber }]}>Console Feel</Text>
+            <View style={[styles.bentoPillTag, { backgroundColor: mono.elevated }]}>
+              <Text style={[styles.bentoPillText, { color: mono.subtext }]}>Pro Studio</Text>
             </View>
           </TouchableOpacity>
 
-          {/* 4. Media Deck */}
+          {/* 4. Media Remote */}
           <TouchableOpacity
-            style={[styles.bentoCard, { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle }]}
+            style={[styles.bentoCard, { width: cardWidth, backgroundColor: mono.card, borderColor: mono.border }]}
             onPress={() => handleDeckPress('media')}
             activeOpacity={0.8}
           >
-            <View style={[styles.bentoIconBox, { backgroundColor: `${CyberTokens.purple}18` }]}>
-              <Svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                <Path d="M11 5L6 9H2v6h4l5 4V5zM19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" stroke={CyberTokens.purple} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <View style={[styles.bentoIconBox, { backgroundColor: mono.elevated }]}>
+              <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <Path d="M11 5L6 9H2v6h4l5 4V5zM19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" stroke={mono.icon} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </Svg>
             </View>
-            <Text style={[styles.bentoTitle, { color: tokens.textWhite }]}>Media Remote</Text>
-            <Text style={[styles.bentoDescription, { color: tokens.textSecondary }]}>
-              Volume slider, playback, scrubbing & mute
+            <Text style={[styles.bentoTitle, { color: mono.text }]}>Media</Text>
+            <Text style={[styles.bentoDescription, { color: mono.subtext }]} numberOfLines={2}>
+              Volume slider, playback, scrubbing &amp; mute
             </Text>
-            <View style={[styles.bentoPillTag, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)' }]}>
-              <Text style={[styles.bentoPillText, { color: CyberTokens.purple }]}>Playback</Text>
+            <View style={[styles.bentoPillTag, { backgroundColor: mono.elevated }]}>
+              <Text style={[styles.bentoPillText, { color: mono.subtext }]}>Playback</Text>
             </View>
           </TouchableOpacity>
 
-          {/* 5. Presentation Deck */}
+          {/* 5. Presentation */}
           <TouchableOpacity
-            style={[styles.bentoCard, { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle }]}
+            style={[styles.bentoCard, { width: cardWidth, backgroundColor: mono.card, borderColor: mono.border }]}
             onPress={() => handleDeckPress('presentation')}
             activeOpacity={0.8}
           >
-            <View style={[styles.bentoIconBox, { backgroundColor: `${CyberTokens.emerald}18` }]}>
-              <Svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                <Rect x="3" y="3" width="18" height="12" rx="2" stroke={CyberTokens.emerald} strokeWidth="2" />
-                <Path d="M7 21l5-6 5 6M12 15v6M9 9l3 3 3-3" stroke={CyberTokens.emerald} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            <View style={[styles.bentoIconBox, { backgroundColor: mono.elevated }]}>
+              <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <Rect x="3" y="3" width="18" height="12" rx="2" stroke={mono.icon} strokeWidth="2" />
+                <Path d="M7 21l5-6 5 6M12 15v6M9 9l3 3 3-3" stroke={mono.icon} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
               </Svg>
             </View>
-            <Text style={[styles.bentoTitle, { color: tokens.textWhite }]}>Presentation</Text>
-            <Text style={[styles.bentoDescription, { color: tokens.textSecondary }]}>
-              Rehearsal timer, interval alerts & slide hotkeys
+            <Text style={[styles.bentoTitle, { color: mono.text }]}>Presentation</Text>
+            <Text style={[styles.bentoDescription, { color: mono.subtext }]} numberOfLines={2}>
+              Rehearsal timer, interval alerts &amp; slide keys
             </Text>
-            <View style={[styles.bentoPillTag, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)' }]}>
-              <Text style={[styles.bentoPillText, { color: CyberTokens.emerald }]}>Slides & Timer</Text>
+            <View style={[styles.bentoPillTag, { backgroundColor: mono.elevated }]}>
+              <Text style={[styles.bentoPillText, { color: mono.subtext }]}>Slides</Text>
             </View>
           </TouchableOpacity>
 
-          {/* 6. Shortcuts Deck */}
+          {/* 6. Shortcuts */}
           <TouchableOpacity
-            style={[styles.bentoCard, { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle }]}
+            style={[styles.bentoCard, { width: cardWidth, backgroundColor: mono.card, borderColor: mono.border }]}
             onPress={() => handleDeckPress('shortcuts')}
             activeOpacity={0.8}
           >
-            <View style={[styles.bentoIconBox, { backgroundColor: `${CyberTokens.cyan}18` }]}>
-              <Svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                <Rect x="4" y="4" width="6" height="6" rx="1.5" stroke={CyberTokens.cyan} strokeWidth="2" />
-                <Rect x="14" y="4" width="6" height="6" rx="1.5" stroke={CyberTokens.cyan} strokeWidth="2" />
-                <Rect x="4" y="14" width="6" height="6" rx="1.5" stroke={CyberTokens.cyan} strokeWidth="2" />
-                <Rect x="14" y="14" width="6" height="6" rx="1.5" stroke={CyberTokens.cyan} strokeWidth="2" />
+            <View style={[styles.bentoIconBox, { backgroundColor: mono.elevated }]}>
+              <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <Rect x="4" y="4" width="6" height="6" rx="1.5" stroke={mono.icon} strokeWidth="2" />
+                <Rect x="14" y="4" width="6" height="6" rx="1.5" stroke={mono.icon} strokeWidth="2" />
+                <Rect x="4" y="14" width="6" height="6" rx="1.5" stroke={mono.icon} strokeWidth="2" />
+                <Rect x="14" y="14" width="6" height="6" rx="1.5" stroke={mono.icon} strokeWidth="2" />
               </Svg>
             </View>
-            <Text style={[styles.bentoTitle, { color: tokens.textWhite }]}>Shortcuts</Text>
-            <Text style={[styles.bentoDescription, { color: tokens.textSecondary }]}>
-              Windows, Browser, Editing & System macros
+            <Text style={[styles.bentoTitle, { color: mono.text }]}>Macros</Text>
+            <Text style={[styles.bentoDescription, { color: mono.subtext }]} numberOfLines={2}>
+              Windows, Browser, Editing &amp; System shortcuts
             </Text>
-            <View style={[styles.bentoPillTag, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)' }]}>
-              <Text style={[styles.bentoPillText, { color: CyberTokens.cyan }]}>Quick Macros</Text>
+            <View style={[styles.bentoPillTag, { backgroundColor: mono.elevated }]}>
+              <Text style={[styles.bentoPillText, { color: mono.subtext }]}>Shortcuts</Text>
             </View>
           </TouchableOpacity>
         </View>
 
         {/* Quick PC Actions Strip */}
-        <View style={[styles.quickToolsSection, { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle }]}>
-          <Text style={[styles.quickToolsTitle, { color: tokens.textSecondary }]}>Quick System Tools</Text>
+        <View style={[styles.quickToolsSection, { backgroundColor: mono.card, borderColor: mono.border }]}>
+          <Text style={[styles.quickToolsTitle, { color: mono.subtext }]}>Quick System Tools</Text>
           <View style={styles.quickToolsRow}>
             <TouchableOpacity
-              style={[styles.quickActionTile, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.04)' }]}
-              onPress={() => handleQuickAction('Lock PC', () => socketService.shortcut(['win', 'l']))}
+              style={[styles.quickActionTile, { backgroundColor: mono.elevated }]}
+              onPress={() => handleQuickAction(() => socketService.shortcut(['win', 'l']))}
             >
-              <Text style={styles.quickActionIcon}>🔒</Text>
-              <Text style={[styles.quickActionLabel, { color: tokens.textSecondary }]}>Lock PC</Text>
+              <Svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={mono.icon} strokeWidth="2">
+                <Rect x="5" y="11" width="14" height="10" rx="2" />
+                <Path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </Svg>
+              <Text style={[styles.quickActionLabel, { color: mono.subtext }]}>Lock PC</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.quickActionTile, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.04)' }]}
-              onPress={() => handleQuickAction('Desktop', () => socketService.shortcut(['win', 'd']))}
+              style={[styles.quickActionTile, { backgroundColor: mono.elevated }]}
+              onPress={() => handleQuickAction(() => socketService.shortcut(['win', 'd']))}
             >
-              <Text style={styles.quickActionIcon}>🖥️</Text>
-              <Text style={[styles.quickActionLabel, { color: tokens.textSecondary }]}>Desktop</Text>
+              <Svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={mono.icon} strokeWidth="2">
+                <Rect x="3" y="4" width="18" height="12" rx="2" />
+                <Path d="M8 20h8M12 16v4" />
+              </Svg>
+              <Text style={[styles.quickActionLabel, { color: mono.subtext }]}>Desktop</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.quickActionTile, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.04)' }]}
-              onPress={() => handleQuickAction('Task View', () => socketService.shortcut(['win', 'tab']))}
+              style={[styles.quickActionTile, { backgroundColor: mono.elevated }]}
+              onPress={() => handleQuickAction(() => socketService.shortcut(['win', 'tab']))}
             >
-              <Text style={styles.quickActionIcon}>🔲</Text>
-              <Text style={[styles.quickActionLabel, { color: tokens.textSecondary }]}>Tasks</Text>
+              <Svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={mono.icon} strokeWidth="2">
+                <Rect x="3" y="3" width="8" height="8" rx="1.5" />
+                <Rect x="13" y="3" width="8" height="8" rx="1.5" />
+                <Rect x="3" y="13" width="8" height="8" rx="1.5" />
+                <Rect x="13" y="13" width="8" height="8" rx="1.5" />
+              </Svg>
+              <Text style={[styles.quickActionLabel, { color: mono.subtext }]}>Tasks</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.quickActionTile, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.04)' }]}
-              onPress={() => handleQuickAction('Mute', () => socketService.key('media_volume_mute', 'tap'))}
+              style={[styles.quickActionTile, { backgroundColor: mono.elevated }]}
+              onPress={() => handleQuickAction(() => socketService.key('media_volume_mute', 'tap'))}
             >
-              <Text style={styles.quickActionIcon}>🔇</Text>
-              <Text style={[styles.quickActionLabel, { color: tokens.textSecondary }]}>Mute</Text>
+              <Svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={mono.icon} strokeWidth="2">
+                <Path d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+              </Svg>
+              <Text style={[styles.quickActionLabel, { color: mono.subtext }]}>Mute</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -349,7 +381,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: CyberTokens.bgObsidian,
   },
   scrollContent: {
     paddingHorizontal: 16,
@@ -362,23 +393,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 10,
     marginBottom: 6,
-  },
-  themeToggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 5,
-    paddingHorizontal: 9,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  themeToggleEmoji: {
-    fontSize: 13,
-  },
-  themeToggleLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.3,
   },
   titleRow: {
     flexDirection: 'row',
@@ -393,102 +407,91 @@ const styles = StyleSheet.create({
   brandTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: CyberTokens.textWhite,
-    letterSpacing: 0.3,
+    letterSpacing: -0.3,
   },
   proBadge: {
-    paddingVertical: 2,
     paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
   },
   proBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
+  },
+  themeToggleBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  themeToggleLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   heroCard: {
-    backgroundColor: CyberTokens.cardBase,
-    borderRadius: CyberTokens.radiusLg,
+    borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 6,
+    marginBottom: 18,
   },
-  heroCardConnected: {},
-  heroCardDisconnected: {
-    borderStyle: 'dashed',
+  heroCardLandscape: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   heroHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   heroLeftIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
   },
   heroStatusDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
   },
-  dotConnected: {
-    shadowColor: CyberTokens.statusConnected,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.9,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  dotConnecting: {},
-  dotDisconnected: {},
   heroStatusBadge: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '800',
-    color: CyberTokens.textSecondary,
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
   },
   latencyTag: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingVertical: 2,
     paddingHorizontal: 8,
-    borderRadius: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: CyberTokens.borderSubtle,
   },
   latencyTagText: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   heroBody: {
-    marginBottom: 12,
+    marginBottom: 10,
   },
   heroServerTitle: {
     fontSize: 18,
-    fontWeight: '700',
-    color: CyberTokens.textWhite,
-    letterSpacing: 0.2,
+    fontWeight: '800',
+    letterSpacing: -0.2,
     marginBottom: 2,
   },
   heroServerSubtitle: {
     fontSize: 12,
-    color: CyberTokens.textSecondary,
   },
   heroFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-start',
   },
   heroActionBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 999,
   },
   heroActionBtnText: {
     fontSize: 12,
@@ -499,37 +502,27 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    color: CyberTokens.textWhite,
+    fontWeight: '800',
   },
   sectionSubtitle: {
     fontSize: 12,
-    color: CyberTokens.textMuted,
-    marginTop: 1,
+    marginTop: 2,
   },
   bentoGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 22,
+    gap: 10,
+    marginBottom: 18,
   },
   bentoCard: {
-    width: '48%',
-    backgroundColor: CyberTokens.cardBase,
-    borderRadius: CyberTokens.radiusMd,
+    borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: CyberTokens.borderSubtle,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
   },
   bentoIconBox: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -538,63 +531,51 @@ const styles = StyleSheet.create({
   bentoTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: CyberTokens.textWhite,
     marginBottom: 4,
   },
   bentoDescription: {
     fontSize: 11,
-    color: CyberTokens.textSecondary,
     lineHeight: 15,
     minHeight: 30,
     marginBottom: 8,
   },
   bentoPillTag: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    paddingVertical: 2,
-    paddingHorizontal: 6,
-    borderRadius: 5,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6,
   },
   bentoPillText: {
-    fontSize: 9,
+    fontSize: 9.5,
     fontWeight: '700',
   },
   quickToolsSection: {
-    backgroundColor: CyberTokens.cardBase,
-    borderRadius: CyberTokens.radiusMd,
+    borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: CyberTokens.borderSubtle,
   },
   quickToolsTitle: {
-    fontSize: 13,
+    fontSize: 11.5,
     fontWeight: '700',
-    color: CyberTokens.textSecondary,
     marginBottom: 10,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   quickToolsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 8,
   },
   quickActionTile: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    marginHorizontal: 3,
-  },
-  quickActionIcon: {
-    fontSize: 18,
-    marginBottom: 4,
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 5,
   },
   quickActionLabel: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '600',
-    color: CyberTokens.textSecondary,
   },
 });
-

@@ -93,7 +93,7 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
   ).current;
 
   return (
-    <View style={[styles.container, { backgroundColor: tokens.bgObsidian }, isFullscreen && styles.containerFullscreen]}>
+    <View style={[styles.container, { backgroundColor: isDark ? '#1e1e20' : tokens.bgObsidian }, isFullscreen && styles.containerFullscreen]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Header Bar */}
         <View style={styles.header}>
@@ -347,7 +347,7 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0b10',
+    backgroundColor: '#1e1e20',
     paddingHorizontal: 12,
     paddingVertical: 8,
   },

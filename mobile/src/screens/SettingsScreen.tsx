@@ -25,6 +25,7 @@ import { authService, UserProfile } from '../services/AuthService';
 import { userStorageService } from '../services/UserStorageService';
 import { useTheme } from '../theme/ThemeContext';
 import { DarkTokens } from '../theme/cyberTokens';
+import { openOfficialDownloads } from '../config/websiteConfig';
 
 export type SettingsSubView = 'main' | 'remote' | 'diagnostics' | 'troubleshoot' | 'faq';
 
@@ -554,8 +555,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     const steps = [
       {
         n: '1',
-        title: 'Run the PC Server',
-        desc: 'Ensure the Python Remote Mouse server (server.py) is running on your Windows/Mac/Linux PC.',
+        title: 'Run the Windows or Android TV Server',
+        desc: 'Ensure RemoteMouseServer.exe (Windows), macOS Host, or Android TV Server is running. You can download it from our official website.',
       },
       {
         n: '2',
@@ -591,6 +592,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </View>
             ))}
           </View>
+
+          <TouchableOpacity
+            style={[
+              styles.card,
+              {
+                marginTop: 14,
+                padding: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                borderColor: accent.primary,
+              },
+            ]}
+            onPress={() => {
+              hapticsService.light();
+              openOfficialDownloads();
+            }}
+            activeOpacity={0.8}
+          >
+            <View style={{ flex: 1, marginRight: 10 }}>
+              <Text style={styles.rowTitle}>Download Official Server</Text>
+              <Text style={styles.rowSubtitle}>
+                Get Windows PC or Android TV server from remotemousewebsite.vercel.app
+              </Text>
+            </View>
+            <Text style={{ color: accent.primary, fontWeight: '700', fontSize: 13 }}>Open ↗</Text>
+          </TouchableOpacity>
         </ScrollView>
       </View>
     );

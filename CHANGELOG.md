@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.0] - 2026-11-30
+
+### Added
+- **Redesigned Multi-Page Gamepad Studio (`GamepadScreen.tsx`, `ConcentricStick.tsx`, `CloverDpad.tsx`, `GamepadIcons.tsx`)**:
+  - Clean matte monochromatic controller layouts across 4 built-in presets: **Xbox** (Asymmetric & Symmetric pages), **Combat** (FPS/Action), **Racing** (Stick & Arrow Steering pages), and **Basic** (Trackpad, Presentation, and Media Hybrid pages).
+  - **Freeform Layout Editor (`MovableControl.tsx`, `gamepadDefaultLayouts.ts`)**: Drag and reposition any button, stick, D-pad, trigger, or pedal anywhere on screen, resize individual controls (`60%`–`180%`), and persist layouts per preset, sub-page, and orientation.
+  - **Auto-Fullscreen & Auto-Landscape Gamepad Entry**: Launches directly into Fullscreen Landscape with a single unobtrusive center `⚙` Settings menu for layout switching, customization, tuning, orientation, and Dashboard return.
+- **Official Website Download Prompts (`websiteConfig.ts`)**:
+  - Added direct prompts to `https://remotemousewebsite.vercel.app/#downloads` inside `ServerSwitcherDrawer`, `ConnectionGateModal`, `ConnectionModal`, and Connection Troubleshooting.
+- **Streamlined Deck Navigation & Landscape Optimization**:
+  - Restricted the top deck switcher bar to **Trackpad** and **Keyboard** (with a **Back** button to the Dashboard); **Media**, **Presentation**, **Macros**, and **Gamepad** open exclusively from the Dashboard.
+  - Added responsive 3-column Landscape grids (`HomeScreen`, `ShortcutsScreen`), scrollable Landscape keyboard (`KeyboardScreen`), and reactive `useWindowDimensions` (`OnboardingScreen`).
+
+### Changed
+- **Unified Matte Monochromatic Theme**: Updated `DarkTokens`, `LightTokens`, `Colors`, and all screens/modals to a cohesive matte charcoal (`#1e1e20` / `#27272a`) and studio light (`#f1f5f9` / `#ffffff`) design system.
+
+### Fixed
+- **Gamepad Input Reliability**: Fixed stale tuning closures in `ConcentricStick`, added continuous 60fps `requestAnimationFrame` camera aim on the Right Stick, added `onPanResponderTerminate` cleanup to prevent stuck keys, and converted `CloverDpad` to a unified 8-way slide responder.
+
+---
+
 ## [1.4.0] - 2026-11-22
 
 ### Added

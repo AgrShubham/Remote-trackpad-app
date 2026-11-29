@@ -5,7 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Dimensions,
+  useWindowDimensions,
   StatusBar,
   NativeSyntheticEvent,
   NativeScrollEvent,
@@ -15,8 +15,6 @@ import {
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeContext';
 import { hapticsService } from '../services/HapticsService';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 interface OnboardingScreenProps {
   onComplete: () => void;
@@ -31,6 +29,7 @@ interface FeatureItem {
 
 export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
   const { isDark, tokens, accent } = useTheme();
+  const { width: SCREEN_WIDTH } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -167,7 +166,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                 width="42"
                 height="74"
                 rx="9"
-                fill={isDark ? '#12141f' : '#ffffff'}
+                fill={isDark ? '#27272a' : '#ffffff'}
                 stroke={isDark ? '#64748b' : '#475569'}
                 strokeWidth="3.5"
               />
@@ -195,7 +194,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                 width="98"
                 height="74"
                 rx="10"
-                fill={isDark ? '#12141f' : '#ffffff'}
+                fill={isDark ? '#27272a' : '#ffffff'}
                 stroke={isDark ? '#334155' : '#64748b'}
                 strokeWidth="4"
               />

@@ -1,97 +1,143 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Colors } from '../theme/colors';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, PanResponder, GestureResponderEvent } from 'react-native';
 import { socketService } from '../services/SocketService';
 import { hapticsService } from '../services/HapticsService';
+import { useTheme } from '../theme/ThemeContext';
 
 interface CloverDpadProps {
   size?: number;
 }
 
-export const CloverDpad: React.FC<CloverDpadProps> = ({ size = 130 }) => {
-  const [activePetal, setActivePetal] = useState<string | null>(null);
+type DirectionKey = 'up' | 'down' | 'left' | 'right';
 
-  const handlePressIn = (dir: string, inputCode: string) => {
-    setActivePetal(dir);
-    socketService.gamepadButtonDown(inputCode);
-    hapticsService.dpad();
+export const CloverDpad: React.FC<CloverDpadProps> = ({ size = 122 }) => {
+  const { isDark, tokens, accent } = useTheme();
+  const [activeDirs, setActiveDirs] = useState<DirectionKey[]>([]);
+  const activeDirsRef = useRef<DirectionKey[]>([]);
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
+
+  const syncDirections = (nextDirs: DirectionKey[]) => {
+    const prev = activeDirsRef.current;
+    const prevKey = [...prev].sort().join(',');
+    const nextKey = [...nextDirs].sort().join(',');
+    if (prevKey === nextKey) return;
+
+    // Release directions no longer pressed
+    prev.forEach((d) => {
+      if (!nextDirs.includes(d)) {
+        socketService.gamepadButtonUp(d);
+      }
+    });
+    // Press newly active directions
+    nextDirs.forEach((d) => {
+      if (!prev.includes(d)) {
+        socketService.gamepadButtonDown(d);
+      }
+    });
+
+    activeDirsRef.current = nextDirs;
+    setActiveDirs(nextDirs);
+    if (nextDirs.length > 0) {
+      hapticsService.dpad();
+    }
   };
 
-  const handlePressOut = (inputCode: string) => {
-    setActivePetal(null);
-    socketService.gamepadButtonUp(inputCode);
+  const resolveTouchToDirections = (evt: GestureResponderEvent): DirectionKey[] => {
+    const half = sizeRef.current / 2;
+    const dx = evt.nativeEvent.locationX - half;
+    const dy = evt.nativeEvent.locationY - half;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < sizeRef.current * 0.1) return [];
+
+    const angle = Math.atan2(dy, dx); // -PI..PI, 0 = right, PI/2 = down
+    const deg = (angle * 180) / Math.PI;
+
+    // 8-way angle slicing for smooth thumb sliding
+    if (deg >= -22.5 && deg < 22.5) return ['right'];
+    if (deg >= 22.5 && deg < 67.5) return ['down', 'right'];
+    if (deg >= 67.5 && deg < 112.5) return ['down'];
+    if (deg >= 112.5 && deg < 157.5) return ['down', 'left'];
+    if (deg >= 157.5 || deg < -157.5) return ['left'];
+    if (deg >= -157.5 && deg < -112.5) return ['up', 'left'];
+    if (deg >= -112.5 && deg < -67.5) return ['up'];
+    return ['up', 'right'];
   };
 
-  const petalSize = size * 0.36;
+  useEffect(() => {
+    return () => {
+      activeDirsRef.current.forEach((d) => socketService.gamepadButtonUp(d));
+      activeDirsRef.current = [];
+    };
+  }, []);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponderCapture: () => true,
+      onPanResponderTerminationRequest: () => false,
+
+      onPanResponderGrant: (evt) => {
+        syncDirections(resolveTouchToDirections(evt));
+      },
+      onPanResponderMove: (evt) => {
+        syncDirections(resolveTouchToDirections(evt));
+      },
+      onPanResponderRelease: () => {
+        syncDirections([]);
+      },
+      onPanResponderTerminate: () => {
+        syncDirections([]);
+      },
+    })
+  ).current;
+
+  const petalSize = Math.round(size * 0.36);
+  const baseBg = isDark ? 'rgba(66, 66, 72, 0.85)' : 'rgba(226, 232, 240, 0.95)';
+  const activeBg = accent.primary;
+  const borderCol = isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(15, 23, 42, 0.2)';
+  const arrowCol = isDark ? '#e5e5ea' : tokens.textWhite;
+
+  const renderPetal = (dir: DirectionKey, symbol: string, posStyle: any) => {
+    const isActive = activeDirs.includes(dir);
+    return (
+      <View
+        pointerEvents="none"
+        style={[
+          styles.petal,
+          posStyle,
+          {
+            width: petalSize,
+            height: petalSize,
+            backgroundColor: isActive ? activeBg : baseBg,
+            borderColor: isActive ? '#ffffff' : borderCol,
+          },
+        ]}
+      >
+        <Text style={[styles.arrow, { color: isActive ? '#ffffff' : arrowCol }]}>{symbol}</Text>
+      </View>
+    );
+  };
 
   return (
-    <View style={[styles.container, { width: size, height: size }]}>
-      {/* Up Petal */}
-      <TouchableOpacity
+    <View style={[styles.container, { width: size, height: size }]} {...panResponder.panHandlers}>
+      {renderPetal('up', '▲', styles.petalUp)}
+      {renderPetal('down', '▼', styles.petalDown)}
+      {renderPetal('left', '◀', styles.petalLeft)}
+      {renderPetal('right', '▶', styles.petalRight)}
+      <View
+        pointerEvents="none"
         style={[
-          styles.petal,
-          styles.petalUp,
-          { width: petalSize, height: petalSize },
-          activePetal === 'up' && styles.petalActive,
+          styles.centerDisc,
+          {
+            width: size * 0.26,
+            height: size * 0.26,
+            backgroundColor: isDark ? '#2c2c30' : '#cbd5e1',
+          },
         ]}
-        onPressIn={() => handlePressIn('up', 'up')}
-        onPressOut={() => handlePressOut('up')}
-        activeOpacity={1}
-        focusable={false}
-      >
-        <Text style={styles.arrow}>▲</Text>
-      </TouchableOpacity>
-
-      {/* Down Petal */}
-      <TouchableOpacity
-        style={[
-          styles.petal,
-          styles.petalDown,
-          { width: petalSize, height: petalSize },
-          activePetal === 'down' && styles.petalActive,
-        ]}
-        onPressIn={() => handlePressIn('down', 'down')}
-        onPressOut={() => handlePressOut('down')}
-        activeOpacity={1}
-        focusable={false}
-      >
-        <Text style={styles.arrow}>▼</Text>
-      </TouchableOpacity>
-
-      {/* Left Petal */}
-      <TouchableOpacity
-        style={[
-          styles.petal,
-          styles.petalLeft,
-          { width: petalSize, height: petalSize },
-          activePetal === 'left' && styles.petalLeftActive,
-        ]}
-        onPressIn={() => handlePressIn('left', 'left')}
-        onPressOut={() => handlePressOut('left')}
-        activeOpacity={1}
-        focusable={false}
-      >
-        <Text style={styles.arrow}>◀</Text>
-      </TouchableOpacity>
-
-      {/* Right Petal */}
-      <TouchableOpacity
-        style={[
-          styles.petal,
-          styles.petalRight,
-          { width: petalSize, height: petalSize },
-          activePetal === 'right' && styles.petalActive,
-        ]}
-        onPressIn={() => handlePressIn('right', 'right')}
-        onPressOut={() => handlePressOut('right')}
-        activeOpacity={1}
-        focusable={false}
-      >
-        <Text style={styles.arrow}>▶</Text>
-      </TouchableOpacity>
-
-      {/* Center Disc */}
-      <View style={[styles.centerDisc, { width: size * 0.3, height: size * 0.3 }]} />
+      />
     </View>
   );
 };
@@ -104,48 +150,36 @@ const styles = StyleSheet.create({
   },
   petal: {
     position: 'absolute',
-    backgroundColor: Colors.gpBtnBase,
-    borderWidth: 2,
-    borderColor: Colors.gpBtnBorder,
+    borderWidth: 1.5,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: 10,
   },
   petalUp: {
     top: 0,
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
   },
   petalDown: {
     bottom: 0,
-    borderBottomLeftRadius: 14,
-    borderBottomRightRadius: 14,
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
   },
   petalLeft: {
     left: 0,
-    borderTopLeftRadius: 14,
-    borderBottomLeftRadius: 14,
+    borderTopLeftRadius: 16,
+    borderBottomLeftRadius: 16,
   },
   petalRight: {
     right: 0,
-    borderTopRightRadius: 14,
-    borderBottomRightRadius: 14,
-  },
-  petalActive: {
-    backgroundColor: Colors.gpBtnActive,
-    borderColor: Colors.accent,
-  },
-  petalLeftActive: {
-    backgroundColor: Colors.gpBtnActive,
-    borderColor: Colors.accent,
+    borderTopRightRadius: 16,
+    borderBottomRightRadius: 16,
   },
   arrow: {
-    color: Colors.textMain,
-    fontSize: 12,
-    fontWeight: 'bold',
+    fontSize: 11,
+    fontWeight: '800',
   },
   centerDisc: {
-    backgroundColor: '#3a3a3d',
     borderRadius: 999,
   },
 });
