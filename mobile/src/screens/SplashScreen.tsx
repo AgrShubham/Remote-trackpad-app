@@ -210,7 +210,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
 
       {/* Footer Version Tag */}
       <View style={styles.footer}>
-        <Text style={styles.footerVersion}>v1.4.0 • HARDWARE ACCELERATED UDP</Text>
+        <Text style={styles.footerVersion}>v2.0.0 • HARDWARE ACCELERATED UDP</Text>
       </View>
     </Animated.View>
   );

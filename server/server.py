@@ -183,7 +183,7 @@ def api_status():
     return jsonify({
         "status": "paused" if inputs_paused else "active",
         "inputs_paused": inputs_paused,
-        "version": "1.4.0",
+        "version": "2.0.0",
         "hostname": socket.gethostname(),
         "all_ips": get_all_lan_ips(),
         "clients": clients_list,

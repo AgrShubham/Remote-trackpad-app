@@ -11,8 +11,8 @@ android {
         applicationId = "com.agshubham.remotemousetv"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.6.0"
+        versionCode = 3
+        versionName = "2.0.0"
     }
 
     buildTypes {
