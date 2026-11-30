@@ -5,6 +5,8 @@ export type HapticIntensity = 'subtle' | 'medium' | 'strong';
 export type AccentTheme = 'teal' | 'blue' | 'emerald' | 'purple' | 'amber' | 'crimson';
 export type ThemeMode = 'dark' | 'light' | 'system';
 export type LaunchDeckOption = 'hub' | 'touchpad' | 'keyboard' | 'gamepad';
+export type MirrorQualityOption = '540p' | '720p' | '1080p';
+export type WebcamResOption = '720p' | '1080p';
 
 export interface AppSettings {
   themeMode: ThemeMode;
@@ -23,6 +25,13 @@ export interface AppSettings {
   tapAndDrag: boolean;
   showMouseButtons: boolean;
   swapMouseButtons: boolean;
+  // Keyboard & Gboard
+  keyboardPreviewBubbles: boolean;
+  keyboardSoundEnabled: boolean;
+  // Show on PC
+  mirrorQuality: MirrorQualityOption;
+  webcamResolution: WebcamResOption;
+  autoOpenPcViewer: boolean;
   // Launch & Presentation
   launchDeck: LaunchDeckOption;
   presentationTimerHaptics: boolean;
@@ -46,6 +55,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   tapAndDrag: true,
   showMouseButtons: true,
   swapMouseButtons: false,
+  keyboardPreviewBubbles: true,
+  keyboardSoundEnabled: true,
+  mirrorQuality: '720p',
+  webcamResolution: '720p',
+  autoOpenPcViewer: true,
   launchDeck: 'hub',
   presentationTimerHaptics: true,
 };

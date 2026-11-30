@@ -305,6 +305,15 @@ class SocketService {
       this.socket?.off('media_status', handler);
     };
   }
+
+  public ping() {
+    if (!this.socket || !this.socket.connected) return;
+    const start = Date.now();
+    this.socket.emit('ping_check', () => {
+      this.latency = Date.now() - start;
+      this.notify();
+    });
+  }
 }
 
 export const socketService = new SocketService();

@@ -14,6 +14,7 @@ import { CyberTokens } from '../theme/cyberTokens';
 import { useTheme } from '../theme/ThemeContext';
 import { socketService } from '../services/SocketService';
 import { hapticsService } from '../services/HapticsService';
+import { settingsService } from '../services/SettingsService';
 import { screenMirrorService, MirrorState } from '../services/ScreenMirrorService';
 import { webcamService, WebcamState } from '../services/WebcamService';
 import { WebcamPreviewView } from '../components/WebcamPreview';
@@ -52,10 +53,11 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
       ? `http://${serverIp}:${serverPort}`
       : 'Connect to PC to view portal URL';
 
-  const [mirrorQuality, setMirrorQuality] = useState<MirrorQuality>('720p');
-  const [webcamRes, setWebcamRes] = useState<WebcamRes>('720p');
+  const initialSettings = settingsService.getSettings();
+  const [mirrorQuality, setMirrorQuality] = useState<MirrorQuality>(initialSettings.mirrorQuality || '720p');
+  const [webcamRes, setWebcamRes] = useState<WebcamRes>(initialSettings.webcamResolution || '720p');
   const [batteryDim, setBatteryDim] = useState(false);
-  const [autoOpenPc, setAutoOpenPc] = useState(true);
+  const [autoOpenPc, setAutoOpenPc] = useState(initialSettings.autoOpenPcViewer ?? true);
 
   const [mirrorState, setMirrorState] = useState<MirrorState>({
     active: false,

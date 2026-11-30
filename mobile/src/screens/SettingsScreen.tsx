@@ -9,6 +9,9 @@ import {
   Share,
   PanResponder,
   BackHandler,
+  Image,
+  Linking,
+  Alert,
 } from 'react-native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import {
@@ -18,6 +21,8 @@ import {
   AccentTheme,
   ThemeMode,
   LaunchDeckOption,
+  MirrorQualityOption,
+  WebcamResOption,
   ACCENT_PALETTES,
 } from '../services/SettingsService';
 import { hapticsService } from '../services/HapticsService';
@@ -27,7 +32,17 @@ import { useTheme } from '../theme/ThemeContext';
 import { DarkTokens } from '../theme/cyberTokens';
 import { openOfficialDownloads } from '../config/websiteConfig';
 
-export type SettingsSubView = 'main' | 'remote' | 'diagnostics' | 'troubleshoot' | 'faq';
+const APP_LOGO = require('../assets/images/app-logo.png');
+const APP_VERSION: string = require('../../package.json').version || '2.0.0';
+const WEBSITE_URL = 'https://remotemousewebsite.vercel.app';
+
+export type SettingsSubView =
+  | 'main'
+  | 'remote'
+  | 'show_on_pc'
+  | 'diagnostics'
+  | 'troubleshoot'
+  | 'faq';
 
 interface SettingsScreenProps {
   onOpenServerSwitcher?: () => void;
@@ -39,9 +54,10 @@ interface SettingSliderProps {
   value: number;
   min: number;
   max: number;
-  accentColor: string;
-  tokens: typeof DarkTokens;
-  isDark: boolean;
+  primaryColor: string;
+  thumbBorderColor: string;
+  textColor: string;
+  trackBg: string;
   onChange: (val: number) => void;
 }
 
@@ -50,9 +66,10 @@ const SettingSlider: React.FC<SettingSliderProps> = ({
   value,
   min,
   max,
-  accentColor,
-  tokens,
-  isDark,
+  primaryColor,
+  thumbBorderColor,
+  textColor,
+  trackBg,
   onChange,
 }) => {
   const trackRef = useRef<View>(null);
@@ -85,8 +102,8 @@ const SettingSlider: React.FC<SettingSliderProps> = ({
   return (
     <View style={{ paddingVertical: 8 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: tokens.textWhite }}>{label}</Text>
-        <Text style={{ fontSize: 13, fontWeight: '700', color: accentColor }}>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: textColor }}>{label}</Text>
+        <Text style={{ fontSize: 13, fontWeight: '800', color: primaryColor }}>
           {value.toFixed(1)}×
         </Text>
       </View>
@@ -104,7 +121,7 @@ const SettingSlider: React.FC<SettingSliderProps> = ({
           style={{
             height: 5,
             borderRadius: 3,
-            backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)',
+            backgroundColor: trackBg,
             position: 'relative',
           }}
         >
@@ -113,22 +130,21 @@ const SettingSlider: React.FC<SettingSliderProps> = ({
               width: `${pct}%`,
               height: '100%',
               borderRadius: 3,
-              backgroundColor: accentColor,
+              backgroundColor: primaryColor,
             }}
           />
           <View
             style={{
               position: 'absolute',
               left: `${pct}%`,
-              top: -7,
+              top: -6.5,
               marginLeft: -9,
               width: 18,
               height: 18,
               borderRadius: 9,
-              backgroundColor: accentColor,
-              borderWidth: 2,
-              borderColor: '#ffffff',
-              elevation: 3,
+              backgroundColor: primaryColor,
+              borderWidth: 2.5,
+              borderColor: thumbBorderColor,
             }}
           />
         </View>
@@ -142,7 +158,26 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onSubViewChange,
 }) => {
   const { isDark, tokens, accent } = useTheme();
-  const styles = useMemo(() => createStyles(tokens, isDark), [tokens, isDark]);
+
+  // Matte monochromatic palette aligned with HomeScreen, MediaScreen, PresentationScreen, ShortcutsScreen
+  const mono = useMemo(
+    () => ({
+      bg: isDark ? '#1e1e20' : '#f4f4f5',
+      card: isDark ? '#27272a' : '#ffffff',
+      elevated: isDark ? '#323236' : '#ececef',
+      border: isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(24, 24, 27, 0.09)',
+      text: isDark ? '#ececef' : '#18181b',
+      subtext: isDark ? '#a1a1aa' : '#52525b',
+      muted: isDark ? '#71717a' : '#71717a',
+      icon: isDark ? '#e4e4e7' : '#27272a',
+      heroBg: isDark ? '#ececef' : '#18181b',
+      heroFg: isDark ? '#18181b' : '#ffffff',
+      trackBg: isDark ? '#3f3f46' : '#e4e4e7',
+    }),
+    [isDark]
+  );
+
+  const styles = useMemo(() => createStyles(tokens, mono, isDark), [tokens, mono, isDark]);
 
   const [subView, setSubView] = useState<SettingsSubView>('main');
   const [settings, setSettings] = useState<AppSettings>(settingsService.getSettings());
@@ -194,47 +229,71 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const handleReset = () => {
-    hapticsService.light();
     if (!resetConfirm) {
+      hapticsService.medium();
       setResetConfirm(true);
       setTimeout(() => setResetConfirm(false), 3000);
-    } else {
-      settingsService.resetDefaults();
-      setResetConfirm(false);
+      return;
     }
+    hapticsService.warning();
+    settingsService.resetDefaults();
+    setResetConfirm(false);
   };
 
   const handleShareApp = async () => {
     hapticsService.light();
     try {
       await Share.share({
-        message:
-          'Control your PC wirelessly with Remote Mouse Pro — zero-lag Wi-Fi touchpad, mechanical keyboard, pro gamepad, presentation timer & webcam!',
+        message: `Control your PC & TV wirelessly with Remote Trackpad Pro v${APP_VERSION} — Gboard keyboard, pro gamepad, screen mirroring & HD phone webcam! Download: ${WEBSITE_URL}`,
       });
-    } catch (e) {}
+    } catch (_) {}
   };
 
-  const renderSwitch = (value: boolean, onPress: () => void) => (
-    <TouchableOpacity
+  const handleShareWhatsApp = () => {
+    hapticsService.light();
+    const msg = `Check out Remote Trackpad Pro v${APP_VERSION} — turn your phone into an ultra-low-latency PC trackpad, Gboard keyboard, pro gamepad, screen mirror & HD webcam! Download here: ${WEBSITE_URL}`;
+    const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    Linking.openURL(url).catch(() => {
+      Alert.alert('WhatsApp Unavailable', 'Could not open WhatsApp. Try using the system Share sheet instead.');
+    });
+  };
+
+  const handleRestoreSnapshot = async () => {
+    hapticsService.light();
+    const ok = await userStorageService.restoreFromLocalBackup();
+    Alert.alert(
+      ok ? 'Backup Restored' : 'No Backup Found',
+      ok
+        ? 'Your saved local preferences & gamepad layouts have been restored.'
+        : 'Save a local backup snapshot first before restoring.'
+    );
+  };
+
+  const renderMonoSwitch = (value: boolean) => (
+    <View
       style={[
-        styles.togglePill,
-        value
-          ? { backgroundColor: accent.primary, borderColor: accent.primary }
-          : styles.togglePillOff,
+        styles.toggleTrack,
+        {
+          backgroundColor: value ? mono.heroBg : mono.elevated,
+          borderColor: value ? mono.heroBg : mono.border,
+        },
       ]}
-      onPress={onPress}
-      activeOpacity={0.85}
-      focusable={false}
     >
-      <View style={[styles.toggleKnob, value && styles.toggleKnobOn]} />
-    </TouchableOpacity>
+      <View
+        style={[
+          styles.toggleKnob,
+          { backgroundColor: value ? mono.heroFg : mono.subtext },
+          value && styles.toggleKnobOn,
+        ]}
+      />
+    </View>
   );
 
   const renderChevron = () => (
-    <Svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+    <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
       <Path
         d="M9 18l6-6-6-6"
-        stroke={tokens.textMuted}
+        stroke={mono.muted}
         strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -245,170 +304,280 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const renderSubHeader = (title: string) => (
     <View style={styles.subHeader}>
       <TouchableOpacity
-        style={styles.backCircle}
+        style={styles.subBackBtn}
         onPress={() => navigateSubView('main')}
-        activeOpacity={0.8}
-        focusable={false}
+        activeOpacity={0.75}
       >
-        <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <Svg width="20" height="20" viewBox="0 0 24 24" fill="none">
           <Path
-            d="M19 12H5M12 19l-7-7 7-7"
-            stroke={tokens.textWhite}
+            d="M15 18l-6-6 6-6"
+            stroke={mono.text}
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         </Svg>
+        <Text style={styles.subBackText}>Settings</Text>
       </TouchableOpacity>
-      <Text style={styles.subHeaderTitle}>{title}</Text>
+      <Text style={styles.subTitle}>{title}</Text>
+      <View style={{ width: 70 }} />
     </View>
   );
 
-  // ================= SUB-VIEW 1: REMOTE SETTINGS =================
+  // ================= SUB-VIEW: REMOTE CONTROLS & KEYBOARD =================
   if (subView === 'remote') {
-    const launchOptions: { id: LaunchDeckOption; label: string }[] = [
-      { id: 'hub', label: 'Hub' },
-      { id: 'touchpad', label: 'Pad' },
-      { id: 'keyboard', label: 'Keys' },
-      { id: 'gamepad', label: 'Game' },
-    ];
-
     return (
       <View style={styles.container}>
-        {renderSubHeader('Remote settings')}
+        {renderSubHeader('Controls & Input')}
         <ScrollView contentContainerStyle={styles.subScroll} showsVerticalScrollIndicator={false}>
-          {/* Group 1: Connection */}
-          <Text style={styles.sectionTitle}>Connection</Text>
+          <Text style={styles.sectionTitle}>CONNECTION</Text>
           <View style={styles.card}>
-            <View style={styles.row}>
+            <TouchableOpacity style={styles.row} onPress={() => handleToggle('preferUdp')} activeOpacity={0.75}>
               <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Turbo UDP Mode</Text>
-                <Text style={styles.rowSubtitle}>
-                  Use ultra-low-latency UDP datagrams for mouse & gamepad
-                </Text>
+                <Text style={styles.rowTitle}>Prefer Turbo UDP (Port 5002)</Text>
+                <Text style={styles.rowSubtitle}>Sub-millisecond pointer & stick motion</Text>
               </View>
-              {renderSwitch(settings.preferUdp, () => handleToggle('preferUdp'))}
-            </View>
+              {renderMonoSwitch(settings.preferUdp)}
+            </TouchableOpacity>
 
-            <View style={[styles.row, styles.rowBorderTop]}>
+            <TouchableOpacity
+              style={[styles.row, styles.rowBorderTop]}
+              onPress={() => handleToggle('autoReconnect')}
+              activeOpacity={0.75}
+            >
               <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Reconnect automatically</Text>
-                <Text style={styles.rowSubtitle}>
-                  Connect to your last used PC when the app starts
-                </Text>
+                <Text style={styles.rowTitle}>Auto-Reconnect on Launch</Text>
+                <Text style={styles.rowSubtitle}>Reconnects to last trusted PC automatically</Text>
               </View>
-              {renderSwitch(settings.autoReconnect, () => handleToggle('autoReconnect'))}
-            </View>
+              {renderMonoSwitch(settings.autoReconnect)}
+            </TouchableOpacity>
           </View>
 
-          {/* Group 2: Touchpad */}
-          <Text style={styles.sectionTitle}>Touchpad</Text>
+          <Text style={styles.sectionTitle}>TOUCHPAD & MOUSE</Text>
           <View style={styles.card}>
-            <SettingSlider
-              label="Pointer speed"
-              value={settings.pointerSpeed}
-              min={0.5}
-              max={3.0}
-              accentColor={accent.primary}
-              tokens={tokens}
-              isDark={isDark}
-              onChange={(v) => settingsService.updateSetting('pointerSpeed', v)}
-            />
-
-            <View style={styles.divider} />
-
-            <SettingSlider
-              label="Scroll speed"
-              value={settings.scrollSpeed}
-              min={0.5}
-              max={3.0}
-              accentColor={accent.primary}
-              tokens={tokens}
-              isDark={isDark}
-              onChange={(v) => settingsService.updateSetting('scrollSpeed', v)}
-            />
-
-            <View style={[styles.row, styles.rowBorderTop]}>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Natural scrolling</Text>
-                <Text style={styles.rowSubtitle}>
-                  Scroll follows your fingers, like a touchscreen
-                </Text>
-              </View>
-              {renderSwitch(settings.naturalScrolling, () => handleToggle('naturalScrolling'))}
+            <View style={styles.sliderSection}>
+              <SettingSlider
+                label="Pointer Speed"
+                value={settings.pointerSpeed}
+                min={0.5}
+                max={3.0}
+                primaryColor={mono.text}
+                thumbBorderColor={mono.card}
+                textColor={mono.text}
+                trackBg={mono.trackBg}
+                onChange={(v) => settingsService.updateSetting('pointerSpeed', v)}
+              />
             </View>
+            <View style={[styles.sliderSection, styles.rowBorderTop]}>
+              <SettingSlider
+                label="Scroll Speed"
+                value={settings.scrollSpeed}
+                min={0.5}
+                max={2.5}
+                primaryColor={mono.text}
+                thumbBorderColor={mono.card}
+                textColor={mono.text}
+                trackBg={mono.trackBg}
+                onChange={(v) => settingsService.updateSetting('scrollSpeed', v)}
+              />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.row, styles.rowBorderTop]}
+              onPress={() => handleToggle('naturalScrolling')}
+              activeOpacity={0.75}
+            >
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle}>Natural Scrolling</Text>
+                <Text style={styles.rowSubtitle}>Content moves with your fingers</Text>
+              </View>
+              {renderMonoSwitch(settings.naturalScrolling)}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.row, styles.rowBorderTop]}
+              onPress={() => handleToggle('tapToClick')}
+              activeOpacity={0.75}
+            >
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle}>Tap-to-Click</Text>
+                <Text style={styles.rowSubtitle}>Single tap left-click, 2-finger tap right-click</Text>
+              </View>
+              {renderMonoSwitch(settings.tapToClick)}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.row, styles.rowBorderTop]}
+              onPress={() => handleToggle('tapAndDrag')}
+              activeOpacity={0.75}
+            >
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle}>Tap & Drag</Text>
+                <Text style={styles.rowSubtitle}>Double-tap & hold to drag windows or text</Text>
+              </View>
+              {renderMonoSwitch(settings.tapAndDrag)}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.row, styles.rowBorderTop]}
+              onPress={() => handleToggle('showMouseButtons')}
+              activeOpacity={0.75}
+            >
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle}>Show Mouse Buttons</Text>
+                <Text style={styles.rowSubtitle}>Display Left / Scroll / Right bar under trackpad</Text>
+              </View>
+              {renderMonoSwitch(settings.showMouseButtons)}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.row, styles.rowBorderTop]}
+              onPress={() => handleToggle('swapMouseButtons')}
+              activeOpacity={0.75}
+            >
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle}>Swap Left & Right Buttons</Text>
+                <Text style={styles.rowSubtitle}>Left-handed mouse layout</Text>
+              </View>
+              {renderMonoSwitch(settings.swapMouseButtons)}
+            </TouchableOpacity>
           </View>
 
-          <View style={[styles.card, { marginTop: 12 }]}>
-            <View style={styles.row}>
+          <Text style={styles.sectionTitle}>GBOARD KEYBOARD</Text>
+          <View style={styles.card}>
+            <TouchableOpacity
+              style={styles.row}
+              onPress={() => handleToggle('keyboardPreviewBubbles')}
+              activeOpacity={0.75}
+            >
               <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Tap to click</Text>
-                <Text style={styles.rowSubtitle}>Single finger tap triggers left click</Text>
+                <Text style={styles.rowTitle}>Key Preview Bubbles</Text>
+                <Text style={styles.rowSubtitle}>Show floating Gboard key bubble on tap</Text>
               </View>
-              {renderSwitch(settings.tapToClick, () => handleToggle('tapToClick'))}
-            </View>
+              {renderMonoSwitch(settings.keyboardPreviewBubbles)}
+            </TouchableOpacity>
 
-            <View style={[styles.row, styles.rowBorderTop]}>
+            <TouchableOpacity
+              style={[styles.row, styles.rowBorderTop]}
+              onPress={() => handleToggle('keyboardSoundEnabled')}
+              activeOpacity={0.75}
+            >
               <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Tap and drag</Text>
-                <Text style={styles.rowSubtitle}>Double-tap, hold and slide to drag items</Text>
+                <Text style={styles.rowTitle}>Mechanical Key Sounds</Text>
+                <Text style={styles.rowSubtitle}>Play tactile click audio when typing</Text>
               </View>
-              {renderSwitch(settings.tapAndDrag, () => handleToggle('tapAndDrag'))}
-            </View>
-
-            <View style={[styles.row, styles.rowBorderTop]}>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Show mouse buttons</Text>
-                <Text style={styles.rowSubtitle}>
-                  Display bottom Left / Scroll / Right bar on Trackpad
-                </Text>
-              </View>
-              {renderSwitch(settings.showMouseButtons, () => handleToggle('showMouseButtons'))}
-            </View>
-
-            <View style={[styles.row, styles.rowBorderTop]}>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Swap left and right buttons</Text>
-                <Text style={styles.rowSubtitle}>Left-handed mouse button layout</Text>
-              </View>
-              {renderSwitch(settings.swapMouseButtons, () => handleToggle('swapMouseButtons'))}
-            </View>
+              {renderMonoSwitch(settings.keyboardSoundEnabled)}
+            </TouchableOpacity>
           </View>
 
-          {/* Group 3: Control screens & Haptics */}
-          <Text style={styles.sectionTitle}>Control screens</Text>
+          <Text style={styles.sectionTitle}>DEFAULT LAUNCH SCREEN</Text>
           <View style={styles.card}>
-            <View style={{ paddingBottom: 10 }}>
-              <Text style={styles.rowTitle}>Open at launch</Text>
-              <Text style={[styles.rowSubtitle, { marginBottom: 10 }]}>
-                Choose which deck opens automatically on startup
-              </Text>
+            <View style={{ padding: 14 }}>
+              <Text style={styles.rowSubtitle}>Screen shown right after app startup</Text>
               <View style={styles.segmentedRow}>
-                {launchOptions.map((opt) => {
-                  const selected = settings.launchDeck === opt.id;
+                {([
+                  { id: 'hub', label: 'Dashboard' },
+                  { id: 'touchpad', label: 'Trackpad' },
+                  { id: 'keyboard', label: 'Keyboard' },
+                  { id: 'gamepad', label: 'Gamepad' },
+                ] as { id: LaunchDeckOption; label: string }[]).map((opt) => {
+                  const active = settings.launchDeck === opt.id;
                   return (
                     <TouchableOpacity
                       key={opt.id}
-                      style={[
-                        styles.segmentBtn,
-                        selected && {
-                          backgroundColor: accent.bgSoft,
-                          borderColor: accent.primary,
-                        },
-                      ]}
+                      style={[styles.segmentBtn, active && styles.segmentBtnActive]}
                       onPress={() => {
                         hapticsService.light();
                         settingsService.updateSetting('launchDeck', opt.id);
                       }}
-                      activeOpacity={0.85}
-                      focusable={false}
                     >
-                      <Text
-                        style={[
-                          styles.segmentBtnText,
-                          selected && { color: accent.primary, fontWeight: '700' },
-                        ]}
-                      >
+                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+
+          <Text style={styles.sectionTitle}>PRESENTATION</Text>
+          <View style={styles.card}>
+            <TouchableOpacity
+              style={styles.row}
+              onPress={() => handleToggle('presentationTimerHaptics')}
+              activeOpacity={0.75}
+            >
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle}>Timer Interval Alerts</Text>
+                <Text style={styles.rowSubtitle}>Vibrate at 5m & 1m remaining during slides</Text>
+              </View>
+              {renderMonoSwitch(settings.presentationTimerHaptics)}
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // ================= SUB-VIEW: SHOW ON PC DEFAULTS =================
+  if (subView === 'show_on_pc') {
+    return (
+      <View style={styles.container}>
+        {renderSubHeader('Show on PC Defaults')}
+        <ScrollView contentContainerStyle={styles.subScroll} showsVerticalScrollIndicator={false}>
+          <Text style={styles.sectionTitle}>SCREEN MIRRORING</Text>
+          <View style={styles.card}>
+            <View style={{ padding: 14 }}>
+              <Text style={styles.rowTitle}>Default Mirror Quality</Text>
+              <Text style={styles.rowSubtitle}>Higher resolution uses more Wi-Fi bandwidth</Text>
+              <View style={styles.segmentedRow}>
+                {([
+                  { id: '540p', label: '540p Fast' },
+                  { id: '720p', label: '720p HD' },
+                  { id: '1080p', label: '1080p Crisp' },
+                ] as { id: MirrorQualityOption; label: string }[]).map((opt) => {
+                  const active = settings.mirrorQuality === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                      onPress={() => {
+                        hapticsService.light();
+                        settingsService.updateSetting('mirrorQuality', opt.id);
+                      }}
+                    >
+                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+
+          <Text style={styles.sectionTitle}>HD PHONE WEBCAM</Text>
+          <View style={styles.card}>
+            <View style={{ padding: 14 }}>
+              <Text style={styles.rowTitle}>Default Camera Resolution</Text>
+              <Text style={styles.rowSubtitle}>Used when streaming to Zoom, Teams, OBS or browser</Text>
+              <View style={styles.segmentedRow}>
+                {([
+                  { id: '720p', label: '720p HD (Fast)' },
+                  { id: '1080p', label: '1080p Full HD' },
+                ] as { id: WebcamResOption; label: string }[]).map((opt) => {
+                  const active = settings.webcamResolution === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                      onPress={() => {
+                        hapticsService.light();
+                        settingsService.updateSetting('webcamResolution', opt.id);
+                      }}
+                    >
+                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
                         {opt.label}
                       </Text>
                     </TouchableOpacity>
@@ -417,267 +586,165 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </View>
             </View>
 
-            <View style={[styles.row, styles.rowBorderTop]}>
+            <TouchableOpacity
+              style={[styles.row, styles.rowBorderTop]}
+              onPress={() => handleToggle('autoOpenPcViewer')}
+              activeOpacity={0.75}
+            >
               <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Vibrate on press</Text>
-                <Text style={styles.rowSubtitle}>Tactile feedback on keys, clicks & buttons</Text>
+                <Text style={styles.rowTitle}>Auto-Open Viewer on PC</Text>
+                <Text style={styles.rowSubtitle}>Launch /mirror or /webcam on PC when starting</Text>
               </View>
-              {renderSwitch(settings.hapticsEnabled, () => handleToggle('hapticsEnabled'))}
-            </View>
-
-            {settings.hapticsEnabled && (
-              <View style={{ paddingTop: 12 }}>
-                <Text style={[styles.rowSubtitle, { marginBottom: 8 }]}>Vibration intensity</Text>
-                <View style={styles.segmentedRow}>
-                  {(['subtle', 'medium', 'strong'] as HapticIntensity[]).map((lvl) => {
-                    const selected = settings.hapticsIntensity === lvl;
-                    return (
-                      <TouchableOpacity
-                        key={lvl}
-                        style={[
-                          styles.segmentBtn,
-                          selected && {
-                            backgroundColor: accent.bgSoft,
-                            borderColor: accent.primary,
-                          },
-                        ]}
-                        onPress={() => {
-                          settingsService.updateSetting('hapticsIntensity', lvl);
-                          setTimeout(() => hapticsService.light(), 40);
-                        }}
-                        activeOpacity={0.85}
-                        focusable={false}
-                      >
-                        <Text
-                          style={[
-                            styles.segmentBtnText,
-                            selected && { color: accent.primary, fontWeight: '700' },
-                          ]}
-                        >
-                          {lvl.charAt(0).toUpperCase() + lvl.slice(1)}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-            <View style={[styles.row, styles.rowBorderTop]}>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Keep the screen on</Text>
-                <Text style={styles.rowSubtitle}>Prevent phone sleep while using remote</Text>
-              </View>
-              {renderSwitch(settings.keepAwake, () => handleToggle('keepAwake'))}
-            </View>
-          </View>
-
-          {/* Group 4: Presentation */}
-          <Text style={styles.sectionTitle}>Presentation</Text>
-          <View style={styles.card}>
-            <View style={styles.row}>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Vibrate when time is running out</Text>
-                <Text style={styles.rowSubtitle}>
-                  Haptic buzz alerts at 5 minutes & 1 minute remaining
-                </Text>
-              </View>
-              {renderSwitch(settings.presentationTimerHaptics, () =>
-                handleToggle('presentationTimerHaptics')
-              )}
-            </View>
+              {renderMonoSwitch(settings.autoOpenPcViewer)}
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </View>
     );
   }
 
-  // ================= SUB-VIEW 2: CONNECTION DIAGNOSTICS =================
+  // ================= SUB-VIEW: CONNECTION DIAGNOSTICS =================
   if (subView === 'diagnostics') {
     const isConnected = connStatus === 'connected';
     return (
       <View style={styles.container}>
-        {renderSubHeader('Check the connection')}
+        {renderSubHeader('Diagnostics')}
         <ScrollView contentContainerStyle={styles.subScroll} showsVerticalScrollIndicator={false}>
           <View style={styles.card}>
             <View style={styles.diagRow}>
-              <Text style={styles.rowTitle}>Link Status</Text>
-              <Text
-                style={{
-                  fontWeight: '700',
-                  color: isConnected ? tokens.statusConnected : tokens.statusDisconnected,
-                }}
-              >
-                {isConnected ? '● Connected' : '○ Disconnected'}
+              <Text style={styles.diagLabel}>Connection Status</Text>
+              <Text style={[styles.diagValue, { color: isConnected ? tokens.emerald : tokens.crimson }]}>
+                {isConnected ? '● Connected' : '● Disconnected'}
               </Text>
             </View>
             <View style={[styles.diagRow, styles.rowBorderTop]}>
-              <Text style={styles.rowTitle}>Host PC</Text>
-              <Text style={styles.rowSubtitle}>{socketService.getServerName() || 'None'}</Text>
+              <Text style={styles.diagLabel}>Host PC Address</Text>
+              <Text style={styles.diagValue}>{socketService.getHostIp() || 'None'}</Text>
             </View>
             <View style={[styles.diagRow, styles.rowBorderTop]}>
-              <Text style={styles.rowTitle}>Target IP & TCP Port</Text>
-              <Text style={styles.rowSubtitle}>
-                {socketService.getHostIp()
-                  ? `${socketService.getHostIp()}:${socketService.getPort()}`
-                  : '—'}
-              </Text>
+              <Text style={styles.diagLabel}>Active Ports</Text>
+              <Text style={styles.diagValue}>TCP 5000 • UDP 5002 • WS 5003</Text>
             </View>
             <View style={[styles.diagRow, styles.rowBorderTop]}>
-              <Text style={styles.rowTitle}>Transport Mode</Text>
-              <Text style={styles.rowSubtitle}>
-                {settings.preferUdp ? 'Turbo UDP + TCP' : 'TCP Reliable'}
+              <Text style={styles.diagLabel}>Transport Mode</Text>
+              <Text style={styles.diagValue}>
+                {settings.preferUdp ? 'Turbo UDP + TCP + Media WS' : 'TCP + Media WS'}
               </Text>
             </View>
             <View style={[styles.diagRow, styles.rowBorderTop]}>
-              <Text style={styles.rowTitle}>Measured Latency</Text>
-              <Text style={{ fontWeight: '700', color: accent.primary }}>
-                {isConnected ? (latency > 0 ? `${latency} ms` : '<1 ms') : 'N/A'}
-              </Text>
+              <Text style={styles.diagLabel}>Live Latency</Text>
+              <Text style={styles.diagValue}>{isConnected ? `${latency} ms` : '—'}</Text>
             </View>
-          </View>
-
-          {onOpenServerSwitcher && (
-            <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: accent.primary, marginTop: 16 }]}
-              onPress={() => {
-                hapticsService.light();
-                onOpenServerSwitcher();
-              }}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.primaryBtnText}>
-                {isConnected ? 'Switch or Rescan PC Servers' : 'Scan Wi-Fi for PC Server'}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </ScrollView>
-      </View>
-    );
-  }
-
-  // ================= SUB-VIEW 3: TROUBLESHOOTING =================
-  if (subView === 'troubleshoot') {
-    const steps = [
-      {
-        n: '1',
-        title: 'Run the Windows or Android TV Server',
-        desc: 'Ensure RemoteMouseServer.exe (Windows), macOS Host, or Android TV Server is running. You can download it from our official website.',
-      },
-      {
-        n: '2',
-        title: 'Same Wi-Fi or Hotspot',
-        desc: 'Both your phone and PC must be on the same local Wi-Fi network (or connected via Windows Mobile Hotspot).',
-      },
-      {
-        n: '3',
-        title: 'Allow Firewall Ports 5000 & 5002',
-        desc: 'If discovery fails, allow Python through Windows Defender Firewall for Private Networks (TCP 5000, UDP 5002).',
-      },
-      {
-        n: '4',
-        title: 'Manual IP Fallback',
-        desc: 'Open Switch Server → Connect Manually and enter your PC local IPv4 address (found via ipconfig).',
-      },
-    ];
-
-    return (
-      <View style={styles.container}>
-        {renderSubHeader('Steps to fix the connection')}
-        <ScrollView contentContainerStyle={styles.subScroll} showsVerticalScrollIndicator={false}>
-          <View style={styles.card}>
-            {steps.map((s, idx) => (
-              <View key={s.n} style={[styles.stepRow, idx > 0 && styles.rowBorderTop]}>
-                <View style={[styles.stepBadge, { backgroundColor: accent.bgSoft }]}>
-                  <Text style={{ color: accent.primary, fontWeight: '800', fontSize: 13 }}>{s.n}</Text>
-                </View>
-                <View style={styles.rowTextCol}>
-                  <Text style={styles.rowTitle}>{s.title}</Text>
-                  <Text style={styles.rowSubtitle}>{s.desc}</Text>
-                </View>
-              </View>
-            ))}
           </View>
 
           <TouchableOpacity
-            style={[
-              styles.card,
-              {
-                marginTop: 14,
-                padding: 16,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                borderColor: accent.primary,
-              },
-            ]}
+            style={styles.primaryActionBtn}
             onPress={() => {
               hapticsService.light();
-              openOfficialDownloads();
+              socketService.ping();
             }}
-            activeOpacity={0.8}
+            activeOpacity={0.85}
           >
-            <View style={{ flex: 1, marginRight: 10 }}>
-              <Text style={styles.rowTitle}>Download Official Server</Text>
-              <Text style={styles.rowSubtitle}>
-                Get Windows PC or Android TV server from remotemousewebsite.vercel.app
-              </Text>
-            </View>
-            <Text style={{ color: accent.primary, fontWeight: '700', fontSize: 13 }}>Open ↗</Text>
+            <Text style={styles.primaryActionBtnText}>⚡ Run Ping Check</Text>
           </TouchableOpacity>
         </ScrollView>
       </View>
     );
   }
 
-  // ================= SUB-VIEW 4: FAQ =================
+  // ================= SUB-VIEW: TROUBLESHOOT =================
+  if (subView === 'troubleshoot') {
+    const tips = [
+      {
+        title: '1. Same Wi-Fi or Hotspot Network',
+        desc: 'Ensure your phone and Windows/TV server are on the exact same Wi-Fi router or Windows Mobile Hotspot (192.168.137.x).',
+      },
+      {
+        title: '2. Allow Ports in Windows Firewall',
+        desc: 'Allow RemoteMouseServer.exe (TCP 5000, UDP 5001–5002, and Media WS 5003) on Private networks.',
+      },
+      {
+        title: '3. Virtual Webcam in Zoom / Teams',
+        desc: 'Install OBS Studio (includes OBS Virtual Camera) or UnityCapture on Windows so HD Phone Webcam appears as a native camera.',
+      },
+      {
+        title: '4. Pro Gamepad XInput Drivers',
+        desc: 'Install ViGEmBus on Windows if you want full Xbox 360 analog trigger & stick emulation.',
+      },
+    ];
+    return (
+      <View style={styles.container}>
+        {renderSubHeader('Troubleshoot')}
+        <ScrollView contentContainerStyle={styles.subScroll} showsVerticalScrollIndicator={false}>
+          <View style={styles.card}>
+            {tips.map((tip, idx) => (
+              <View key={tip.title} style={[styles.tipBlock, idx > 0 && styles.rowBorderTop]}>
+                <Text style={styles.rowTitle}>{tip.title}</Text>
+                <Text style={[styles.rowSubtitle, { marginTop: 4, lineHeight: 18 }]}>{tip.desc}</Text>
+              </View>
+            ))}
+          </View>
+
+          <TouchableOpacity
+            style={styles.primaryActionBtn}
+            onPress={() => {
+              hapticsService.light();
+              openOfficialDownloads();
+            }}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.primaryActionBtnText}>Download Windows / TV Server v{APP_VERSION} ↗</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // ================= SUB-VIEW: FAQ =================
   if (subView === 'faq') {
     const faqs = [
       {
-        q: 'How do I right-click or scroll on the Trackpad?',
-        a: 'Tap once with 1 finger to left-click, tap with 2 fingers to right-click, and slide 2 fingers up/down to scroll smoothly.',
+        q: 'How does the new Gboard keyboard work?',
+        a: 'The 5-row typing layout matches Android Gboard for fast thumb typing, with tap preview bubbles, long-press secondary symbols, ?123 symbol pages, and a top PC toolbar (⊞ Fn, Esc, Tab, Ctrl, Alt, Caps, Del).',
       },
       {
-        q: 'How does the Gamepad Ambient Mouse work?',
-        a: 'In any of the 7 gamepad presets, swiping on any blank space around the sticks or buttons moves your PC mouse cursor. Tap blank space to left-click or 2-finger tap to right-click.',
+        q: 'How do I use HD Phone Webcam in Zoom or Teams?',
+        a: 'Install OBS Studio (OBS Virtual Camera) on Windows and start HD Phone Webcam from Show on PC. Then select "OBS Virtual Camera" in Zoom, Teams, Meet, or OBS.',
       },
       {
-        q: 'How do I use Show on PC / Screen Mirroring?',
-        a: 'Open the Show on PC tab in the bottom dock while connected to your PC to get your local portal URL and stream your screen or webcam.',
+        q: 'How do I use Screen Mirroring?',
+        a: 'Open Show on PC → tap Start Screen Mirroring and accept Android screen capture permission. Your PC browser opens http://<pc-ip>:5000/mirror automatically.',
       },
       {
-        q: 'Why is UDP faster than TCP?',
-        a: 'Turbo UDP sends mouse deltas and thumbstick positions without packet-ack waiting, eliminating input lag during fast cursor movement or gaming.',
+        q: 'Where are my settings & gamepad layouts saved?',
+        a: 'All preferences, themes, and custom gamepad layouts are stored privately on your device with optional local backup snapshots.',
       },
     ];
-
     return (
       <View style={styles.container}>
-        {renderSubHeader('Frequently asked questions')}
+        {renderSubHeader('FAQ')}
         <ScrollView contentContainerStyle={styles.subScroll} showsVerticalScrollIndicator={false}>
           <View style={styles.card}>
             {faqs.map((item, idx) => {
-              const isOpen = expandedFaq === idx;
+              const open = expandedFaq === idx;
               return (
                 <TouchableOpacity
-                  key={idx}
-                  style={[idx > 0 && styles.rowBorderTop, { paddingVertical: 10 }]}
+                  key={item.q}
+                  style={[styles.faqItem, idx > 0 && styles.rowBorderTop]}
                   onPress={() => {
                     hapticsService.light();
-                    setExpandedFaq(isOpen ? null : idx);
+                    setExpandedFaq(open ? null : idx);
                   }}
-                  activeOpacity={0.8}
+                  activeOpacity={0.75}
                 >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={[styles.rowTitle, { flex: 1, paddingRight: 8 }]}>{item.q}</Text>
-                    <Text style={{ color: accent.primary, fontWeight: '700', fontSize: 16 }}>
-                      {isOpen ? '−' : '+'}
+                  <View style={styles.faqHeaderRow}>
+                    <Text style={[styles.rowTitle, { flex: 1 }]}>{item.q}</Text>
+                    <Text style={{ color: mono.subtext, fontSize: 16, fontWeight: '700' }}>
+                      {open ? '−' : '+'}
                     </Text>
                   </View>
-                  {isOpen && (
-                    <Text style={[styles.rowSubtitle, { marginTop: 6, lineHeight: 18 }]}>
-                      {item.a}
-                    </Text>
+                  {open && (
+                    <Text style={[styles.rowSubtitle, { marginTop: 8, lineHeight: 19 }]}>{item.a}</Text>
                   )}
                 </TouchableOpacity>
               );
@@ -688,112 +755,95 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     );
   }
 
-  // ================= MAIN SETTINGS TAB =================
-  const themeModes: { id: ThemeMode; label: string }[] = [
-    { id: 'system', label: 'System' },
-    { id: 'light', label: 'Light' },
-    { id: 'dark', label: 'Dark' },
-  ];
+  // ================= MAIN SETTINGS SCREEN =================
+  const isConnected = connStatus === 'connected';
 
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.mainScroll} showsVerticalScrollIndicator={false}>
-        {/* Top Page Title */}
-        <Text style={styles.pageTitle}>Settings</Text>
+        {/* Top Page Header */}
+        <View style={styles.pageHeader}>
+          <Text style={styles.pageTitle}>Settings</Text>
+          <View style={styles.versionPill}>
+            <Text style={styles.versionPillText}>v{APP_VERSION}</Text>
+          </View>
+        </View>
 
-        {/* Local Storage & Snapshot Banner */}
-        <View style={[styles.heroCard, { borderColor: tokens.borderSubtle }]}>
-          <View style={styles.guestRow}>
-            <View style={[styles.iconBox, { backgroundColor: accent.bgSoft, width: 44, height: 44 }]}>
-              <Svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"
-                  stroke={accent.primary}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <Path
-                  d="M17 21v-8H7v8M7 3v5h8"
-                  stroke={accent.primary}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
+        {/* Branded Identity & Local Storage Hero Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroTopRow}>
+            <View style={styles.heroLogoWrap}>
+              <Image source={APP_LOGO} style={styles.heroLogoImg} resizeMode="cover" fadeDuration={0} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>Local Device Storage</Text>
-              <Text style={styles.rowSubtitle}>
-                {lastSyncedAt
-                  ? `Snapshot saved • ${new Date(lastSyncedAt).toLocaleTimeString()}`
-                  : 'All settings, themes & gamepad layouts are saved locally'}
+            <View style={styles.heroTextCol}>
+              <Text style={styles.heroTitle}>Remote Trackpad Pro</Text>
+              <Text style={styles.heroSubtitle}>
+                {isConnected
+                  ? `Connected • ${socketService.getHostIp()} (${latency}ms)`
+                  : 'On-Device Storage Active • Local Wi-Fi'}
               </Text>
             </View>
+          </View>
+
+          <View style={styles.heroActionsRow}>
             <TouchableOpacity
-              style={[styles.pillCta, { backgroundColor: accent.primary }]}
+              style={styles.heroPrimaryBtn}
               onPress={() => {
                 hapticsService.light();
                 userStorageService.syncToCloud();
               }}
               disabled={isSyncing}
-              activeOpacity={0.85}
+              activeOpacity={0.8}
             >
               {isSyncing ? (
-                <ActivityIndicator size="small" color="#ffffff" />
+                <ActivityIndicator size="small" color={mono.heroFg} />
               ) : (
-                <Text style={styles.pillCtaText}>Backup</Text>
+                <Text style={styles.heroPrimaryBtnText}>
+                  {lastSyncedAt ? 'Update Backup' : 'Save Local Backup'}
+                </Text>
               )}
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.heroSecondaryBtn}
+              onPress={handleRestoreSnapshot}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.heroSecondaryBtnText}>Restore</Text>
+            </TouchableOpacity>
           </View>
+
+          {lastSyncedAt && (
+            <Text style={styles.backupTimeText}>
+              Last snapshot saved at {new Date(lastSyncedAt).toLocaleTimeString()}
+            </Text>
+          )}
         </View>
 
-        {/* Section 1: Display */}
-        <Text style={styles.sectionTitle}>Display</Text>
+        {/* Section 1: Appearance & Feedback */}
+        <Text style={styles.sectionTitle}>APPEARANCE & FEEDBACK</Text>
         <View style={styles.card}>
-          {/* Inline Theme Row */}
-          <View style={styles.row}>
-            <View style={styles.rowLeft}>
-              <View style={[styles.iconBox, { backgroundColor: accent.bgSoft }]}>
-                <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                  <Circle cx="12" cy="12" r="4" stroke={accent.primary} strokeWidth="2" />
-                  <Path
-                    d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
-                    stroke={accent.primary}
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </Svg>
-              </View>
-              <Text style={styles.rowTitle}>Theme</Text>
-            </View>
-
-            <View style={styles.inlineSegmented}>
-              {themeModes.map((m) => {
-                const selected = (settings.themeMode || 'dark') === m.id;
+          <View style={{ padding: 16 }}>
+            <Text style={styles.rowTitle}>Theme</Text>
+            <Text style={styles.rowSubtitle}>Follows your phone theme by default</Text>
+            <View style={styles.segmentedRow}>
+              {([
+                { id: 'system', label: 'System' },
+                { id: 'dark', label: 'Dark' },
+                { id: 'light', label: 'Light' },
+              ] as { id: ThemeMode; label: string }[]).map((opt) => {
+                const active = settings.themeMode === opt.id;
                 return (
                   <TouchableOpacity
-                    key={m.id}
-                    style={[
-                      styles.inlineSegBtn,
-                      selected && {
-                        backgroundColor: isDark ? 'rgba(255,255,255,0.14)' : '#ffffff',
-                      },
-                    ]}
+                    key={opt.id}
+                    style={[styles.segmentBtn, active && styles.segmentBtnActive]}
                     onPress={() => {
                       hapticsService.light();
-                      settingsService.updateSetting('themeMode', m.id);
+                      settingsService.updateSetting('themeMode', opt.id);
                     }}
-                    activeOpacity={0.85}
-                    focusable={false}
                   >
-                    <Text
-                      style={[
-                        styles.inlineSegText,
-                        selected && { color: tokens.textWhite, fontWeight: '700' },
-                      ]}
-                    >
-                      {m.label}
+                    <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                      {opt.label}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -801,84 +851,179 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </View>
           </View>
 
-          {/* Inline Colour Theme Swatches */}
-          <View style={[styles.row, styles.rowBorderTop]}>
-            <View style={styles.rowLeft}>
-              <View style={[styles.iconBox, { backgroundColor: accent.bgSoft }]}>
-                <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                  <Circle cx="12" cy="12" r="9" stroke={accent.primary} strokeWidth="2" />
-                  <Circle cx="12" cy="12" r="3" fill={accent.primary} />
-                </Svg>
-              </View>
-              <Text style={styles.rowTitle}>Colour theme</Text>
-            </View>
-
+          <View style={[styles.rowBorderTop, { padding: 16 }]}>
+            <Text style={styles.rowTitle}>Highlight Accent</Text>
+            <Text style={styles.rowSubtitle}>Used for splash, connection gate & server badge</Text>
             <View style={styles.swatchRow}>
               {(Object.keys(ACCENT_PALETTES) as AccentTheme[]).map((key) => {
                 const pal = ACCENT_PALETTES[key];
-                const isSelected = settings.accentTheme === key;
+                const selected = settings.accentTheme === key;
                 return (
                   <TouchableOpacity
                     key={key}
+                    style={[
+                      styles.swatchOuter,
+                      selected && { borderColor: mono.text, borderWidth: 2 },
+                    ]}
                     onPress={() => {
                       hapticsService.light();
                       settingsService.updateSetting('accentTheme', key);
                     }}
-                    style={[
-                      styles.swatchDot,
-                      { backgroundColor: pal.primary },
-                      isSelected && {
-                        borderWidth: 2.5,
-                        borderColor: tokens.textWhite,
-                        transform: [{ scale: 1.15 }],
-                      },
-                    ]}
-                    activeOpacity={0.85}
-                    focusable={false}
-                  />
+                  >
+                    <View style={[styles.swatchInner, { backgroundColor: pal.primary }]} />
+                  </TouchableOpacity>
                 );
               })}
             </View>
           </View>
+
+          <TouchableOpacity
+            style={[styles.row, styles.rowBorderTop]}
+            onPress={() => handleToggle('keepAwake')}
+            activeOpacity={0.75}
+          >
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Keep Screen Awake</Text>
+              <Text style={styles.rowSubtitle}>Prevent display sleep while controlling PC</Text>
+            </View>
+            {renderMonoSwitch(settings.keepAwake)}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.row, styles.rowBorderTop]}
+            onPress={() => handleToggle('hapticsEnabled')}
+            activeOpacity={0.75}
+          >
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Haptic Feedback</Text>
+              <Text style={styles.rowSubtitle}>Tactile response for keys, clicks & gamepad</Text>
+            </View>
+            {renderMonoSwitch(settings.hapticsEnabled)}
+          </TouchableOpacity>
+
+          {settings.hapticsEnabled && (
+            <View style={[styles.rowBorderTop, { paddingHorizontal: 16, paddingBottom: 14, paddingTop: 10 }]}>
+              <Text style={styles.rowSubtitle}>Haptic Strength</Text>
+              <View style={styles.segmentedRow}>
+                {(['subtle', 'medium', 'strong'] as HapticIntensity[]).map((lvl) => {
+                  const active = settings.hapticsIntensity === lvl;
+                  return (
+                    <TouchableOpacity
+                      key={lvl}
+                      style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                      onPress={() => {
+                        settingsService.updateSetting('hapticsIntensity', lvl);
+                        hapticsService.light();
+                      }}
+                    >
+                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                        {lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
+          <TouchableOpacity
+            style={[styles.row, styles.rowBorderTop]}
+            onPress={() => handleToggle('keyboardSoundEnabled')}
+            activeOpacity={0.75}
+          >
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Keyboard Click Sounds</Text>
+              <Text style={styles.rowSubtitle}>Mechanical key audio in Keyboard deck</Text>
+            </View>
+            {renderMonoSwitch(settings.keyboardSoundEnabled)}
+          </TouchableOpacity>
         </View>
 
-        {/* Section 2: Remote */}
-        <Text style={styles.sectionTitle}>Remote</Text>
+        {/* Section 2: Controls & Streaming */}
+        <Text style={styles.sectionTitle}>CONTROLS & STREAMING</Text>
         <View style={styles.card}>
           <TouchableOpacity
             style={styles.row}
             onPress={() => navigateSubView('remote')}
             activeOpacity={0.75}
           >
-            <View style={[styles.iconBox, { backgroundColor: accent.bgSoft }]}>
+            <View style={styles.iconBox}>
               <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"
-                  stroke={accent.primary}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
+                <Rect x="4" y="4" width="16" height="16" rx="3" stroke={mono.icon} strokeWidth="2" />
+                <Path d="M4 13h16M12 13v7" stroke={mono.icon} strokeWidth="1.8" />
               </Svg>
             </View>
             <View style={styles.rowTextCol}>
-              <Text style={styles.rowTitle}>Remote settings</Text>
-              <Text style={styles.rowSubtitle}>
-                Pointer speed, scroll, haptics, launch deck
-              </Text>
+              <Text style={styles.rowTitle}>Remote Controls & Keyboard</Text>
+              <Text style={styles.rowSubtitle}>Pointer speed, tap-to-click, Gboard bubbles & launch</Text>
             </View>
             {renderChevron()}
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.row, styles.rowBorderTop]}
+            onPress={() => navigateSubView('show_on_pc')}
+            activeOpacity={0.75}
+          >
+            <View style={styles.iconBox}>
+              <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <Rect x="2" y="4" width="20" height="13" rx="2" stroke={mono.icon} strokeWidth="2" />
+                <Path d="M8 21h8M12 17v4" stroke={mono.icon} strokeWidth="2" strokeLinecap="round" />
+              </Svg>
+            </View>
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Show on PC Defaults</Text>
+              <Text style={styles.rowSubtitle}>
+                Mirror {settings.mirrorQuality} • Webcam {settings.webcamResolution}
+              </Text>
+            </View>
+            {renderChevron()}
+          </TouchableOpacity>
+
+          {onOpenServerSwitcher && (
+            <TouchableOpacity
+              style={[styles.row, styles.rowBorderTop]}
+              onPress={() => {
+                hapticsService.light();
+                onOpenServerSwitcher();
+              }}
+              activeOpacity={0.75}
+            >
+              <View style={styles.iconBox}>
+                <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <Path
+                    d="M4 12h16M14 6l6 6-6 6"
+                    stroke={mono.icon}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+              </View>
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle}>Switch PC / TV Server</Text>
+                <Text style={styles.rowSubtitle}>
+                  {isConnected ? `Active: ${socketService.getHostIp()}` : 'Scan Wi-Fi or enter IP'}
+                </Text>
+              </View>
+              {renderChevron()}
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Section 3: Diagnostics & Support */}
+        <Text style={styles.sectionTitle}>DIAGNOSTICS & SUPPORT</Text>
+        <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.row}
             onPress={() => navigateSubView('diagnostics')}
             activeOpacity={0.75}
           >
-            <View style={[styles.iconBox, { backgroundColor: 'rgba(16, 185, 129, 0.16)' }]}>
+            <View style={styles.iconBox}>
               <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                 <Path
-                  d="M22 12h-4l-3 9L9 3l-3 9H2"
-                  stroke={tokens.emerald}
+                  d="M3 12h4l3-7 4 14 3-7h4"
+                  stroke={mono.icon}
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -886,10 +1031,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </Svg>
             </View>
             <View style={styles.rowTextCol}>
-              <Text style={styles.rowTitle}>Check the connection</Text>
-              <Text style={styles.rowSubtitle}>
-                Live latency, UDP transport & server status
-              </Text>
+              <Text style={styles.rowTitle}>Connection Diagnostics</Text>
+              <Text style={styles.rowSubtitle}>Ports 5000 / 5002 / 5003 & live ping test</Text>
             </View>
             {renderChevron()}
           </TouchableOpacity>
@@ -899,46 +1042,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             onPress={() => navigateSubView('troubleshoot')}
             activeOpacity={0.75}
           >
-            <View style={[styles.iconBox, { backgroundColor: 'rgba(59, 130, 246, 0.16)' }]}>
+            <View style={styles.iconBox}>
               <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"
-                  stroke={tokens.blue}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
+                <Circle cx="12" cy="12" r="9" stroke={mono.icon} strokeWidth="2" />
+                <Path d="M12 8v5M12 16h.01" stroke={mono.icon} strokeWidth="2" strokeLinecap="round" />
               </Svg>
             </View>
             <View style={styles.rowTextCol}>
-              <Text style={styles.rowTitle}>Steps to fix the connection</Text>
-              <Text style={styles.rowSubtitle}>
-                Wi-Fi broadcast, firewall & server.py checklist
-              </Text>
-            </View>
-            {renderChevron()}
-          </TouchableOpacity>
-        </View>
-
-        {/* Section 3: Support */}
-        <Text style={styles.sectionTitle}>Support</Text>
-        <View style={styles.card}>
-          <TouchableOpacity
-            style={styles.row}
-            onPress={() => {
-              hapticsService.light();
-              settingsService.updateSetting('hasCompletedOnboarding', false);
-            }}
-            activeOpacity={0.75}
-          >
-            <View style={[styles.iconBox, { backgroundColor: accent.bgSoft }]}>
-              <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <Rect x="6" y="3" width="12" height="18" rx="2.5" stroke={accent.primary} strokeWidth="2" />
-                <Circle cx="12" cy="17" r="1" fill={accent.primary} />
-              </Svg>
-            </View>
-            <View style={styles.rowTextCol}>
-              <Text style={styles.rowTitle}>App tour</Text>
-              <Text style={styles.rowSubtitle}>What this app can do</Text>
+              <Text style={styles.rowTitle}>Troubleshoot Connection</Text>
+              <Text style={styles.rowSubtitle}>Firewall, Wi-Fi, OBS Virtual Cam & drivers</Text>
             </View>
             {renderChevron()}
           </TouchableOpacity>
@@ -948,22 +1060,64 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             onPress={() => navigateSubView('faq')}
             activeOpacity={0.75}
           >
-            <View style={[styles.iconBox, { backgroundColor: accent.bgSoft }]}>
+            <View style={styles.iconBox}>
               <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <Circle cx="12" cy="12" r="9" stroke={accent.primary} strokeWidth="2" />
+                <Circle cx="12" cy="12" r="9" stroke={mono.icon} strokeWidth="2" />
                 <Path
                   d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"
-                  stroke={accent.primary}
+                  stroke={mono.icon}
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
               </Svg>
             </View>
             <View style={styles.rowTextCol}>
-              <Text style={styles.rowTitle}>Frequently asked questions</Text>
-              <Text style={styles.rowSubtitle}>
-                Gestures, gamepad mouse & Show on PC
-              </Text>
+              <Text style={styles.rowTitle}>Frequently Asked Questions</Text>
+              <Text style={styles.rowSubtitle}>Gboard keyboard, Mirror, Webcam & Back nav</Text>
+            </View>
+            {renderChevron()}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.row, styles.rowBorderTop]}
+            onPress={() => {
+              hapticsService.light();
+              settingsService.updateSetting('hasCompletedOnboarding', false);
+            }}
+            activeOpacity={0.75}
+          >
+            <View style={styles.iconBox}>
+              <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <Rect x="6" y="3" width="12" height="18" rx="2.5" stroke={mono.icon} strokeWidth="2" />
+                <Circle cx="12" cy="17" r="1" fill={mono.icon} />
+              </Svg>
+            </View>
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>App Tour</Text>
+              <Text style={styles.rowSubtitle}>Replay the feature walkthrough</Text>
+            </View>
+            {renderChevron()}
+          </TouchableOpacity>
+        </View>
+
+        {/* Section 4: Share & Website */}
+        <Text style={styles.sectionTitle}>SHARE & WEBSITE</Text>
+        <View style={styles.card}>
+          <TouchableOpacity style={styles.row} onPress={handleShareWhatsApp} activeOpacity={0.75}>
+            <View style={styles.iconBox}>
+              <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
+                  stroke={mono.icon}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </View>
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Share via WhatsApp</Text>
+              <Text style={styles.rowSubtitle}>Invite friends with download link</Text>
             </View>
             {renderChevron()}
           </TouchableOpacity>
@@ -973,11 +1127,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             onPress={handleShareApp}
             activeOpacity={0.75}
           >
-            <View style={[styles.iconBox, { backgroundColor: accent.bgSoft }]}>
+            <View style={styles.iconBox}>
               <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                 <Path
                   d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"
-                  stroke={accent.primary}
+                  stroke={mono.icon}
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -985,35 +1139,52 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </Svg>
             </View>
             <View style={styles.rowTextCol}>
-              <Text style={styles.rowTitle}>Share</Text>
+              <Text style={styles.rowTitle}>More Share Options</Text>
+              <Text style={styles.rowSubtitle}>Share via system sheet or copy link</Text>
+            </View>
+            {renderChevron()}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.row, styles.rowBorderTop]}
+            onPress={() => {
+              hapticsService.light();
+              openOfficialDownloads();
+            }}
+            activeOpacity={0.75}
+          >
+            <View style={styles.iconBox}>
+              <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <Circle cx="12" cy="12" r="9" stroke={mono.icon} strokeWidth="2" />
+                <Path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" stroke={mono.icon} strokeWidth="1.6" />
+              </Svg>
+            </View>
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Official Website & Server Downloads</Text>
+              <Text style={styles.rowSubtitle}>remotemousewebsite.vercel.app ↗</Text>
             </View>
             {renderChevron()}
           </TouchableOpacity>
         </View>
 
-        {/* Section 4: About this app */}
-        <Text style={styles.sectionTitle}>About this app</Text>
+        {/* Section 5: About & Reset */}
+        <Text style={styles.sectionTitle}>ABOUT THIS APP</Text>
         <View style={styles.card}>
           <View style={styles.row}>
-            <View style={styles.rowLeft}>
-              <View style={[styles.iconBox, { backgroundColor: accent.bgSoft }]}>
-                <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                  <Circle cx="12" cy="12" r="9" stroke={accent.primary} strokeWidth="2" />
-                  <Path d="M12 16v-4M12 8h.01" stroke={accent.primary} strokeWidth="2" strokeLinecap="round" />
-                </Svg>
-              </View>
-              <View>
-                <Text style={styles.rowTitle}>Remote Mouse Pro</Text>
-                <Text style={styles.rowSubtitle}>v1.4.0 • Hardware Accelerated UDP</Text>
-              </View>
+            <View style={styles.iconBox}>
+              <Svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <Circle cx="12" cy="12" r="9" stroke={mono.icon} strokeWidth="2" />
+                <Path d="M12 16v-4M12 8h.01" stroke={mono.icon} strokeWidth="2" strokeLinecap="round" />
+              </Svg>
+            </View>
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Remote Trackpad Pro</Text>
+              <Text style={styles.rowSubtitle}>v{APP_VERSION} • Hardware Accelerated UDP</Text>
             </View>
           </View>
 
           <TouchableOpacity
-            style={[
-              styles.resetBtn,
-              resetConfirm && styles.resetBtnConfirm,
-            ]}
+            style={[styles.resetBtn, resetConfirm && styles.resetBtnConfirm]}
             onPress={handleReset}
             activeOpacity={0.85}
           >
@@ -1027,149 +1198,194 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   );
 };
 
-const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
+const createStyles = (
+  tokens: typeof DarkTokens,
+  mono: {
+    bg: string;
+    card: string;
+    elevated: string;
+    border: string;
+    text: string;
+    subtext: string;
+    muted: string;
+    icon: string;
+    heroBg: string;
+    heroFg: string;
+    trackBg: string;
+  },
+  isDark: boolean
+) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: tokens.bgObsidian,
+      backgroundColor: mono.bg,
     },
     mainScroll: {
       paddingHorizontal: 16,
       paddingTop: 12,
-      paddingBottom: 110,
+      paddingBottom: 112,
     },
     subScroll: {
       paddingHorizontal: 16,
       paddingTop: 8,
       paddingBottom: 40,
     },
-    pageTitle: {
-      fontSize: 28,
-      fontWeight: '800',
-      color: tokens.textWhite,
-      marginBottom: 14,
-      letterSpacing: 0.2,
-    },
-    subHeader: {
+    pageHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      gap: 12,
+      justifyContent: 'space-between',
+      marginBottom: 14,
+      paddingHorizontal: 2,
     },
-    backCircle: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
-      alignItems: 'center',
-      justifyContent: 'center',
+    pageTitle: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: mono.text,
+      letterSpacing: -0.3,
     },
-    subHeaderTitle: {
-      fontSize: 19,
-      fontWeight: '700',
-      color: tokens.textWhite,
+    versionPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: mono.card,
+      borderWidth: 1,
+      borderColor: mono.border,
+    },
+    versionPillText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: mono.subtext,
     },
     heroCard: {
-      backgroundColor: tokens.cardBase,
-      borderRadius: 18,
-      padding: 14,
+      backgroundColor: mono.card,
+      borderRadius: 20,
       borderWidth: 1,
+      borderColor: mono.border,
+      padding: 16,
       marginBottom: 18,
+      ...(isDark
+        ? {}
+        : {
+            shadowColor: '#18181b',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.05,
+            shadowRadius: 8,
+            elevation: 2,
+          }),
     },
-    guestRow: {
+    heroTopRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
+      marginBottom: 14,
     },
-    pillCta: {
-      paddingVertical: 8,
-      paddingHorizontal: 14,
-      borderRadius: 999,
+    heroLogoWrap: {
+      width: 46,
+      height: 46,
+      borderRadius: 13,
+      borderWidth: 1,
+      borderColor: mono.border,
+      overflow: 'hidden',
     },
-    pillCtaText: {
-      color: '#071312',
-      fontSize: 12.5,
+    heroLogoImg: {
+      width: '100%',
+      height: '100%',
+    },
+    heroTextCol: {
+      flex: 1,
+    },
+    heroTitle: {
+      fontSize: 16,
       fontWeight: '800',
+      color: mono.text,
     },
-    profileRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      marginBottom: 10,
+    heroSubtitle: {
+      fontSize: 12,
+      color: mono.subtext,
+      marginTop: 2,
     },
-    avatarCircle: {
-      width: 42,
-      height: 42,
-      borderRadius: 21,
-      borderWidth: 1.5,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    avatarInitial: {
-      fontSize: 17,
-      fontWeight: '800',
-    },
-    accountActions: {
+    heroActionsRow: {
       flexDirection: 'row',
       gap: 8,
-      paddingTop: 10,
-      borderTopWidth: 1,
-      borderTopColor: tokens.borderSubtle,
     },
-    smallBtn: {
-      flex: 1,
-      paddingVertical: 7,
-      borderRadius: 8,
-      borderWidth: 1,
+    heroPrimaryBtn: {
+      flex: 2,
+      backgroundColor: mono.heroBg,
+      paddingVertical: 10,
+      borderRadius: 11,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    logoutBtn: {
-      paddingVertical: 7,
-      paddingHorizontal: 14,
-      borderRadius: 8,
-      backgroundColor: 'rgba(239,68,68,0.12)',
+    heroPrimaryBtnText: {
+      color: mono.heroFg,
+      fontSize: 12.5,
+      fontWeight: '700',
+    },
+    heroSecondaryBtn: {
+      flex: 1,
+      backgroundColor: mono.elevated,
       borderWidth: 1,
-      borderColor: 'rgba(239,68,68,0.35)',
+      borderColor: mono.border,
+      paddingVertical: 10,
+      borderRadius: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    heroSecondaryBtnText: {
+      color: mono.text,
+      fontSize: 12.5,
+      fontWeight: '700',
+    },
+    backupTimeText: {
+      fontSize: 11,
+      color: mono.muted,
+      marginTop: 8,
+      textAlign: 'center',
     },
     sectionTitle: {
-      fontSize: 13.5,
-      fontWeight: '700',
-      color: tokens.textSecondary,
+      fontSize: 11,
+      fontWeight: '800',
+      color: mono.muted,
+      letterSpacing: 1.0,
       marginBottom: 8,
-      marginTop: 14,
-      marginLeft: 4,
+      marginTop: 4,
+      paddingHorizontal: 4,
     },
     card: {
-      backgroundColor: tokens.cardBase,
+      backgroundColor: mono.card,
       borderRadius: 18,
-      paddingHorizontal: 14,
-      paddingVertical: 6,
       borderWidth: 1,
-      borderColor: tokens.borderSubtle,
+      borderColor: mono.border,
+      marginBottom: 18,
+      overflow: 'hidden',
+      ...(isDark
+        ? {}
+        : {
+            shadowColor: '#18181b',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.04,
+            shadowRadius: 8,
+            elevation: 1,
+          }),
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: 11,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
       gap: 12,
     },
     rowBorderTop: {
       borderTopWidth: 1,
-      borderTopColor: tokens.borderSubtle,
-    },
-    rowLeft: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      flex: 1,
+      borderTopColor: mono.border,
     },
     iconBox: {
       width: 36,
       height: 36,
       borderRadius: 10,
+      backgroundColor: mono.elevated,
+      borderWidth: 1,
+      borderColor: mono.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1178,145 +1394,163 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     },
     rowTitle: {
       fontSize: 14.5,
-      fontWeight: '700',
-      color: tokens.textWhite,
+      fontWeight: '600',
+      color: mono.text,
     },
     rowSubtitle: {
       fontSize: 12,
-      color: tokens.textSecondary,
+      color: mono.subtext,
       marginTop: 2,
-      lineHeight: 16,
     },
-    inlineSegmented: {
-      flexDirection: 'row',
-      backgroundColor: isDark ? '#1e1e20' : tokens.cardElevated,
-      borderRadius: 10,
-      padding: 3,
-      borderWidth: 1,
-      borderColor: tokens.borderSubtle,
-    },
-    inlineSegBtn: {
-      paddingVertical: 5,
-      paddingHorizontal: 10,
-      borderRadius: 7,
-    },
-    inlineSegText: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: tokens.textMuted,
-    },
-    swatchRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-    swatchDot: {
-      width: 18,
-      height: 18,
-      borderRadius: 9,
-    },
-    togglePill: {
-      width: 46,
-      height: 26,
-      borderRadius: 13,
-      padding: 2,
+    toggleTrack: {
+      width: 44,
+      height: 24,
+      borderRadius: 12,
       borderWidth: 1,
       justifyContent: 'center',
-    },
-    togglePillOff: {
-      backgroundColor: isDark ? '#323236' : '#d4d4d8',
-      borderColor: tokens.borderLight,
+      paddingHorizontal: 2.5,
     },
     toggleKnob: {
-      width: 20,
-      height: 20,
-      borderRadius: 10,
-      backgroundColor: '#ffffff',
+      width: 17,
+      height: 17,
+      borderRadius: 8.5,
     },
     toggleKnobOn: {
       alignSelf: 'flex-end',
     },
-    divider: {
-      height: 1,
-      backgroundColor: tokens.borderSubtle,
-      marginVertical: 4,
-    },
     segmentedRow: {
       flexDirection: 'row',
-      backgroundColor: isDark ? '#1e1e20' : tokens.cardElevated,
-      borderRadius: 10,
-      padding: 3,
-      gap: 4,
-      borderWidth: 1,
-      borderColor: tokens.borderSubtle,
+      gap: 6,
+      marginTop: 10,
     },
     segmentBtn: {
       flex: 1,
-      paddingVertical: 7,
-      borderRadius: 8,
+      paddingVertical: 8,
+      paddingHorizontal: 6,
+      borderRadius: 10,
+      backgroundColor: mono.elevated,
+      borderWidth: 1,
+      borderColor: mono.border,
+      alignItems: 'center',
+    },
+    segmentBtnActive: {
+      backgroundColor: mono.heroBg,
+      borderColor: mono.heroBg,
+    },
+    segmentText: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: mono.subtext,
+    },
+    segmentTextActive: {
+      color: mono.heroFg,
+    },
+    swatchRow: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 12,
+    },
+    swatchOuter: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: 'transparent',
     },
-    segmentBtnText: {
-      color: tokens.textSecondary,
-      fontSize: 12,
-      fontWeight: '600',
+    swatchInner: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+    },
+    sliderSection: {
+      paddingHorizontal: 16,
+      paddingVertical: 6,
+    },
+    subHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: mono.border,
+      backgroundColor: mono.bg,
+    },
+    subBackBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      width: 80,
+    },
+    subBackText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: mono.text,
+    },
+    subTitle: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: mono.text,
     },
     diagRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingVertical: 12,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
     },
-    primaryBtn: {
+    diagLabel: {
+      fontSize: 13.5,
+      color: mono.subtext,
+      fontWeight: '600',
+    },
+    diagValue: {
+      fontSize: 13.5,
+      color: mono.text,
+      fontWeight: '700',
+    },
+    primaryActionBtn: {
+      backgroundColor: mono.heroBg,
       paddingVertical: 13,
-      borderRadius: 999,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    primaryBtnText: {
-      color: '#071312',
-      fontSize: 14,
-      fontWeight: '800',
-    },
-    stepRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      paddingVertical: 12,
-      gap: 12,
-    },
-    stepBadge: {
-      width: 28,
-      height: 28,
       borderRadius: 14,
       alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: 2,
+    },
+    primaryActionBtnText: {
+      color: mono.heroFg,
+      fontSize: 13.5,
+      fontWeight: '800',
+    },
+    tipBlock: {
+      padding: 16,
+    },
+    faqItem: {
+      padding: 16,
+    },
+    faqHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
     },
     resetBtn: {
+      margin: 14,
       marginTop: 6,
-      marginBottom: 8,
-      paddingVertical: 10,
-      borderRadius: 10,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)',
+      paddingVertical: 12,
+      borderRadius: 12,
+      backgroundColor: mono.elevated,
       borderWidth: 1,
-      borderColor: tokens.borderLight,
+      borderColor: mono.border,
       alignItems: 'center',
     },
     resetBtnConfirm: {
-      backgroundColor: 'rgba(239,68,68,0.16)',
-      borderColor: 'rgba(239,68,68,0.45)',
+      backgroundColor: `${tokens.crimson}18`,
+      borderColor: `${tokens.crimson}45`,
     },
     resetBtnText: {
-      color: tokens.textSecondary,
-      fontSize: 12,
-      fontWeight: '600',
+      fontSize: 13,
+      fontWeight: '700',
+      color: mono.subtext,
     },
     resetBtnTextConfirm: {
-      color: '#ef4444',
-      fontWeight: '700',
+      color: tokens.crimson,
     },
   });
-

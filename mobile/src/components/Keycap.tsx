@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { audioService } from '../services/AudioService';
 import { hapticsService } from '../services/HapticsService';
+import { settingsService } from '../services/SettingsService';
 import { useTheme } from '../theme/ThemeContext';
 
 interface KeycapProps {
@@ -72,9 +73,11 @@ export const Keycap: React.FC<KeycapProps> = ({
     setIsPressed(true);
     setIsLongActive(false);
     longTriggeredRef.current = false;
-    audioService.playKey(
-      type === 'spacebar' ? 'spacebar' : type === 'enter' ? 'enter' : 'standard'
-    );
+    if (settingsService.getSettings().keyboardSoundEnabled) {
+      audioService.playKey(
+        type === 'spacebar' ? 'spacebar' : type === 'enter' ? 'enter' : 'standard'
+      );
+    }
     hapticsService.keyboard(type === 'spacebar');
   };
 
@@ -160,7 +163,7 @@ export const Keycap: React.FC<KeycapProps> = ({
   return (
     <View style={[styles.wrapper, { flex: widthFactor, height }]}>
       {/* Gboard-style floating tap & long-press preview bubble */}
-      {isPressed && showPreviewBubble && (
+      {isPressed && showPreviewBubble && settingsService.getSettings().keyboardPreviewBubbles && (
         <View
           pointerEvents="none"
           style={[

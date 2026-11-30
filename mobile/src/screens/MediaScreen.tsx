@@ -8,7 +8,7 @@ import {
   ScrollView,
   useWindowDimensions,
 } from 'react-native';
-import Svg, { Path, Rect, Circle, Polygon } from 'react-native-svg';
+import Svg, { Path, Rect, Polygon } from 'react-native-svg';
 import { socketService } from '../services/SocketService';
 import { hapticsService } from '../services/HapticsService';
 import { useTheme } from '../theme/ThemeContext';
@@ -29,7 +29,31 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
-  // Volume track measurement refs
+  // Matte monochromatic palette aligned with HomeScreen
+  const mono = {
+    bg: isDark ? '#1e1e20' : '#f4f4f5',
+    card: isDark ? '#27272a' : '#ffffff',
+    elevated: isDark ? '#323236' : '#ececef',
+    border: isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(24, 24, 27, 0.09)',
+    text: isDark ? '#ececef' : '#18181b',
+    subtext: isDark ? '#a1a1aa' : '#52525b',
+    muted: isDark ? '#71717a' : '#71717a',
+    icon: isDark ? '#e4e4e7' : '#27272a',
+    heroBg: isDark ? '#ececef' : '#18181b',
+    heroFg: isDark ? '#18181b' : '#ffffff',
+    trackBg: isDark ? '#3f3f46' : '#e4e4e7',
+  };
+
+  const lightShadow = !isDark
+    ? {
+        shadowColor: '#18181b',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        elevation: 2,
+      }
+    : undefined;
+
   const trackRef = useRef<View>(null);
   const trackWidthRef = useRef<number>(240);
   const trackPageXRef = useRef<number>(0);
@@ -43,7 +67,7 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
   const handlePlayPause = () => {
     socketService.key('media_play_pause', 'tap');
     setIsPlaying(!isPlaying);
-    hapticsService.light();
+    hapticsService.medium();
   };
 
   const handleMuteToggle = () => {
@@ -64,13 +88,12 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
   };
 
   const updateVolumeFromPageX = (pageX: number) => {
-    const width = trackWidthRef.current || 240;
+    const w = trackWidthRef.current || 240;
     const x = pageX - trackPageXRef.current;
-    const fraction = Math.max(0, Math.min(1, x / width));
+    const fraction = Math.max(0, Math.min(1, x / w));
     const newVol = Math.round(fraction * 100);
     setVolume(newVol);
 
-    // Emit volume step if moved significantly
     const diff = newVol - lastEmittedVolRef.current;
     if (Math.abs(diff) >= 4) {
       const steps = Math.min(Math.abs(Math.round(diff / 4)), 3);
@@ -96,7 +119,7 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
   ).current;
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#1e1e20' : tokens.bgObsidian }, isFullscreen && styles.containerFullscreen]}>
+    <View style={[styles.container, { backgroundColor: mono.bg }, isFullscreen && styles.containerFullscreen]}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
@@ -104,27 +127,23 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header Bar */}
+        {/* Minimal Monochromatic Header */}
         <View style={styles.header}>
           <View style={styles.titleRow}>
-            <View style={styles.headerDot} />
-            <Text style={[styles.headerTitle, { color: tokens.textWhite }]}>HIFI MEDIA DECK</Text>
+            <View style={[styles.headerDot, { backgroundColor: mono.text }]} />
+            <Text style={[styles.headerTitle, { color: mono.subtext }]}>MEDIA DECK</Text>
           </View>
           {onToggleFullscreen && (
             <TouchableOpacity
               style={[
                 styles.fullscreenBtn,
-                {
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-                  borderColor: tokens.borderSubtle,
-                },
-                isFullscreen && styles.fullscreenBtnActive,
+                { backgroundColor: mono.card, borderColor: mono.border },
               ]}
               onPress={onToggleFullscreen}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Text style={[styles.fullscreenBtnText, { color: tokens.textSecondary }, isFullscreen && styles.fullscreenBtnTextActive]}>
+              <Text style={[styles.fullscreenBtnText, { color: mono.text }]}>
                 {isFullscreen ? '✕ Exit' : '⛶ Fullscreen'}
               </Text>
             </TouchableOpacity>
@@ -132,18 +151,26 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
         </View>
 
         {/* Master Volume Scrubber Card */}
-        <View style={[styles.card, { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle }]}>
+        <View style={[styles.card, { backgroundColor: mono.card, borderColor: mono.border }, lightShadow]}>
           <View style={styles.cardHeader}>
             <View style={styles.cardHeaderLeft}>
-              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#60a5fa" strokeWidth={2}>
+              <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={mono.icon} strokeWidth={2}>
                 <Polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                 <Path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                 <Path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
               </Svg>
-              <Text style={[styles.cardTitle, { color: tokens.textWhite }]}>Master Volume</Text>
+              <Text style={[styles.cardTitle, { color: mono.text }]}>Master Volume</Text>
             </View>
-            <View style={[styles.volBadge, isMuted && styles.volBadgeMuted]}>
-              <Text style={[styles.volBadgeText, isMuted && styles.volBadgeTextMuted]}>
+            <View
+              style={[
+                styles.volBadge,
+                {
+                  backgroundColor: isMuted ? `${tokens.crimson}18` : mono.elevated,
+                  borderColor: isMuted ? `${tokens.crimson}40` : mono.border,
+                },
+              ]}
+            >
+              <Text style={[styles.volBadgeText, { color: isMuted ? tokens.crimson : mono.text }]}>
                 {isMuted ? 'MUTED' : `${volume}%`}
               </Text>
             </View>
@@ -153,11 +180,11 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
           <View style={styles.sliderHitArea} {...volumePanResponder.panHandlers}>
             <View
               ref={trackRef}
-              style={styles.sliderTrack}
+              style={[styles.sliderTrack, { backgroundColor: mono.trackBg }]}
               onLayout={() => {
-                trackRef.current?.measure((_x, _y, width, _height, pageX, _pageY) => {
-                  if (width > 0) {
-                    trackWidthRef.current = width;
+                trackRef.current?.measure((_x, _y, w, _h, pageX) => {
+                  if (w > 0) {
+                    trackWidthRef.current = w;
                     trackPageXRef.current = pageX;
                   }
                 });
@@ -166,15 +193,20 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
               <View
                 style={[
                   styles.sliderFill,
-                  { width: `${volume}%` },
-                  isMuted && styles.sliderFillMuted,
+                  {
+                    width: `${volume}%`,
+                    backgroundColor: isMuted ? mono.muted : mono.text,
+                  },
                 ]}
               />
               <View
                 style={[
                   styles.sliderThumb,
-                  { left: `${volume}%` },
-                  isMuted && styles.sliderThumbMuted,
+                  {
+                    left: `${volume}%`,
+                    backgroundColor: isMuted ? mono.muted : mono.text,
+                    borderColor: mono.card,
+                  },
                 ]}
               />
             </View>
@@ -183,87 +215,99 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
           {/* Fine Tuning Buttons & Mute */}
           <View style={styles.volControlsRow}>
             <TouchableOpacity
-              style={styles.volStepBtn}
+              style={[styles.volStepBtn, { backgroundColor: mono.elevated, borderColor: mono.border }]}
               onPress={() => stepVolume(-4)}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Text style={styles.volStepText}>− 4%</Text>
+              <Text style={[styles.volStepText, { color: mono.text }]}>− 4%</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.muteBtn, isMuted && styles.muteBtnActive]}
+              style={[
+                styles.muteBtn,
+                {
+                  backgroundColor: isMuted ? `${tokens.crimson}18` : mono.elevated,
+                  borderColor: isMuted ? `${tokens.crimson}45` : mono.border,
+                },
+              ]}
               onPress={handleMuteToggle}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={isMuted ? '#f87171' : '#cbd5e1'} strokeWidth={2}>
+              <Svg
+                width={14}
+                height={14}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke={isMuted ? tokens.crimson : mono.icon}
+                strokeWidth={2}
+              >
                 <Polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                 <Path d="M23 9l-6 6" />
                 <Path d="M17 9l6 6" />
               </Svg>
-              <Text style={[styles.muteBtnText, isMuted && styles.muteBtnTextActive]}>
+              <Text style={[styles.muteBtnText, { color: isMuted ? tokens.crimson : mono.text }]}>
                 {isMuted ? 'Unmute' : 'Mute'}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.volStepBtn}
+              style={[styles.volStepBtn, { backgroundColor: mono.elevated, borderColor: mono.border }]}
               onPress={() => stepVolume(4)}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Text style={styles.volStepText}>+ 4%</Text>
+              <Text style={[styles.volStepText, { color: mono.text }]}>+ 4%</Text>
             </TouchableOpacity>
           </View>
         </View>
 
         {/* Primary Playback Transport Pod */}
-        <View style={styles.card}>
-          <Text style={styles.podSectionLabel}>PLAYBACK TRANSPORT</Text>
+        <View style={[styles.card, { backgroundColor: mono.card, borderColor: mono.border }, lightShadow]}>
+          <Text style={[styles.podSectionLabel, { color: mono.subtext }]}>PLAYBACK TRANSPORT</Text>
 
-          {/* Main Controls: Previous, Play/Pause, Next */}
           <View style={styles.mainTransportRow}>
             {/* Previous Track */}
             <TouchableOpacity
-              style={styles.skipBtn}
+              style={[styles.skipBtn, { backgroundColor: mono.elevated, borderColor: mono.border }]}
               onPress={() => triggerKey('media_previous')}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#f1f5f9" strokeWidth={2}>
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={mono.icon} strokeWidth={2}>
                 <Polygon points="19 20 9 12 19 4 19 20" />
                 <Path d="M5 19V5" />
               </Svg>
             </TouchableOpacity>
 
-            {/* Glowing Center Play / Pause */}
+            {/* Monochromatic High-Contrast Play / Pause */}
             <TouchableOpacity
-              style={[styles.playPauseBtn, isPlaying && styles.playPauseBtnPlaying]}
+              style={[styles.playPauseBtn, { backgroundColor: mono.heroBg }]}
               onPress={handlePlayPause}
               activeOpacity={0.85}
               focusable={false}
             >
               {isPlaying ? (
-                <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth={2.5}>
-                  <Rect x="6" y="4" width="4" height="16" rx="1" fill="#ffffff" />
-                  <Rect x="14" y="4" width="4" height="16" rx="1" fill="#ffffff" />
+                <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke={mono.heroFg} strokeWidth={2}>
+                  <Rect x="6" y="4" width="4" height="16" rx="1" fill={mono.heroFg} />
+                  <Rect x="14" y="4" width="4" height="16" rx="1" fill={mono.heroFg} />
                 </Svg>
               ) : (
-                <Svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth={2}>
-                  <Polygon points="5 3 19 12 5 21 5 3" fill="#ffffff" />
+                <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke={mono.heroFg} strokeWidth={2}>
+                  <Polygon points="6 4 20 12 6 20 6 4" fill={mono.heroFg} />
                 </Svg>
               )}
             </TouchableOpacity>
 
             {/* Next Track */}
             <TouchableOpacity
-              style={styles.skipBtn}
+              style={[styles.skipBtn, { backgroundColor: mono.elevated, borderColor: mono.border }]}
               onPress={() => triggerKey('media_next')}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#f1f5f9" strokeWidth={2}>
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={mono.icon} strokeWidth={2}>
                 <Polygon points="5 4 15 12 5 20 5 4" />
                 <Path d="M19 5v14" />
               </Svg>
@@ -273,78 +317,82 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
           {/* Video Seek & Instant Scrub Row */}
           <View style={styles.seekRow}>
             <TouchableOpacity
-              style={styles.seekBtn}
+              style={[styles.seekBtn, { backgroundColor: mono.elevated, borderColor: mono.border }]}
               onPress={() => triggerKey('left')}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Text style={styles.seekBtnIcon}>⏪</Text>
-              <Text style={styles.seekBtnText}>- 10s</Text>
+              <Text style={[styles.seekBtnText, { color: mono.text }]}>« −10s</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.spaceBtn}
+              style={[styles.spaceBtn, { backgroundColor: mono.elevated, borderColor: mono.border }]}
               onPress={() => triggerKey('space')}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Text style={styles.spaceBtnText}>Space ⎵</Text>
+              <Text style={[styles.spaceBtnText, { color: mono.text }]}>Space ⎵</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.seekBtn}
+              style={[styles.seekBtn, { backgroundColor: mono.elevated, borderColor: mono.border }]}
               onPress={() => triggerKey('right')}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Text style={styles.seekBtnText}>+ 10s</Text>
-              <Text style={styles.seekBtnIcon}>⏩</Text>
+              <Text style={[styles.seekBtnText, { color: mono.text }]}>+10s »</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Video & Streaming Suite Card */}
-        <View style={styles.card}>
-          <Text style={styles.podSectionLabel}>STREAMING & VIDEO TOOLS</Text>
+        {/* Streaming & Video Tools Card */}
+        <View style={[styles.card, { backgroundColor: mono.card, borderColor: mono.border }, lightShadow]}>
+          <Text style={[styles.podSectionLabel, { color: mono.subtext }]}>STREAMING & CINEMA CONTROLS</Text>
           <View style={styles.toolsGrid}>
             <TouchableOpacity
-              style={styles.toolBtn}
+              style={[styles.toolBtn, { backgroundColor: mono.elevated, borderColor: mono.border }]}
               onPress={() => triggerKey('f')}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#60a5fa" strokeWidth={2}>
+              <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={mono.icon} strokeWidth={2}>
                 <Path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
               </Svg>
-              <Text style={styles.toolBtnTitle}>Fullscreen</Text>
-              <Text style={styles.toolBtnKey}>F Key</Text>
+              <Text style={[styles.toolBtnTitle, { color: mono.text }]}>Fullscreen</Text>
+              <View style={[styles.keyPill, { backgroundColor: mono.card, borderColor: mono.border }]}>
+                <Text style={[styles.toolBtnKey, { color: mono.subtext }]}>F</Text>
+              </View>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.toolBtn}
+              style={[styles.toolBtn, { backgroundColor: mono.elevated, borderColor: mono.border }]}
               onPress={() => triggerKey('c')}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#60a5fa" strokeWidth={2}>
+              <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={mono.icon} strokeWidth={2}>
                 <Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
               </Svg>
-              <Text style={styles.toolBtnTitle}>Subtitles</Text>
-              <Text style={styles.toolBtnKey}>C Key</Text>
+              <Text style={[styles.toolBtnTitle, { color: mono.text }]}>Subtitles</Text>
+              <View style={[styles.keyPill, { backgroundColor: mono.card, borderColor: mono.border }]}>
+                <Text style={[styles.toolBtnKey, { color: mono.subtext }]}>C</Text>
+              </View>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.toolBtn}
+              style={[styles.toolBtn, { backgroundColor: mono.elevated, borderColor: mono.border }]}
               onPress={() => triggerKey('esc')}
               activeOpacity={0.8}
               focusable={false}
             >
-              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth={2}>
+              <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={mono.icon} strokeWidth={2}>
                 <Path d="M18 6L6 18" />
                 <Path d="M6 6l12 12" />
               </Svg>
-              <Text style={styles.toolBtnTitle}>Exit Window</Text>
-              <Text style={styles.toolBtnKey}>Esc Key</Text>
+              <Text style={[styles.toolBtnTitle, { color: mono.text }]}>Exit</Text>
+              <View style={[styles.keyPill, { backgroundColor: mono.card, borderColor: mono.border }]}>
+                <Text style={[styles.toolBtnKey, { color: mono.subtext }]}>Esc</Text>
+              </View>
             </TouchableOpacity>
           </View>
         </View>
@@ -356,25 +404,23 @@ export const MediaScreen: React.FC<MediaScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1e1e20',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   containerFullscreen: {
-    paddingHorizontal: 6,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
   scrollContent: {
-    paddingBottom: 24,
+    paddingBottom: 28,
+    gap: 12,
   },
-
-  // Header Bar
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
+    marginBottom: 2,
   },
   titleRow: {
     flexDirection: 'row',
@@ -382,58 +428,35 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headerDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#3b82f6',
-    elevation: 3,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   headerTitle: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
-    color: '#94a3b8',
-    letterSpacing: 1,
+    letterSpacing: 1.2,
   },
   fullscreenBtn: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 7,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  fullscreenBtnActive: {
-    backgroundColor: 'rgba(52, 211, 153, 0.2)',
-    borderColor: '#34d399',
   },
   fullscreenBtnText: {
-    color: '#cbd5e1',
     fontSize: 11,
     fontWeight: '700',
   },
-  fullscreenBtnTextActive: {
-    color: '#34d399',
-  },
-
-  // Cards
   card: {
-    backgroundColor: '#13151f',
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
     padding: 16,
-    marginBottom: 10,
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.5,
-    shadowRadius: 14,
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   cardHeaderLeft: {
     flexDirection: 'row',
@@ -443,121 +466,75 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#ffffff',
   },
   volBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(59, 130, 246, 0.3)',
-  },
-  volBadgeMuted: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    borderColor: 'rgba(239, 68, 68, 0.35)',
   },
   volBadgeText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
-    color: '#60a5fa',
+    letterSpacing: 0.4,
   },
-  volBadgeTextMuted: {
-    color: '#f87171',
-  },
-
-  // Volume Slider
   sliderHitArea: {
-    height: 38,
-    justifyContent: 'center',
+    paddingVertical: 12,
+    marginBottom: 8,
   },
   sliderTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    height: 6,
+    borderRadius: 3,
     position: 'relative',
     justifyContent: 'center',
   },
   sliderFill: {
     height: '100%',
-    borderRadius: 4,
-    backgroundColor: '#3b82f6',
-  },
-  sliderFillMuted: {
-    backgroundColor: '#6b7280',
+    borderRadius: 3,
   },
   sliderThumb: {
     position: 'absolute',
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#ffffff',
-    borderWidth: 3,
-    borderColor: '#3b82f6',
-    marginLeft: -11,
-    elevation: 4,
-    shadowColor: '#3b82f6',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.6,
-    shadowRadius: 5,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2.5,
+    marginLeft: -9,
   },
-  sliderThumbMuted: {
-    borderColor: '#6b7280',
-  },
-
   volControlsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 8,
-    marginTop: 8,
   },
   volStepBtn: {
     flex: 1,
-    paddingVertical: 9,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    paddingVertical: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   volStepText: {
-    color: '#e2e8f0',
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
   },
   muteBtn: {
     flex: 1.2,
     flexDirection: 'row',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  muteBtnActive: {
-    backgroundColor: 'rgba(239, 68, 68, 0.18)',
-    borderColor: '#ef4444',
   },
   muteBtnText: {
-    color: '#cbd5e1',
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
   },
-  muteBtnTextActive: {
-    color: '#f87171',
-  },
-
-  // Transport Pod
   podSectionLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#64748b',
-    letterSpacing: 0.8,
-    marginBottom: 12,
+    letterSpacing: 1.1,
+    marginBottom: 16,
     textAlign: 'center',
   },
   mainTransportRow: {
@@ -565,105 +542,81 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 24,
-    marginVertical: 4,
+    marginBottom: 20,
   },
   skipBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#1b1e2c',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 3,
   },
   playPauseBtn: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: '#2563eb',
-    borderWidth: 2,
-    borderColor: '#60a5fa',
+    width: 78,
+    height: 78,
+    borderRadius: 39,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 8,
-    shadowColor: '#3b82f6',
+    elevation: 4,
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.6,
-    shadowRadius: 12,
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
   },
-  playPauseBtnPlaying: {
-    backgroundColor: '#1d4ed8',
-  },
-
   seekRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 8,
-    marginTop: 16,
   },
   seekBtn: {
     flex: 1,
-    flexDirection: 'row',
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   seekBtnText: {
-    color: '#cbd5e1',
     fontSize: 12,
     fontWeight: '700',
-  },
-  seekBtnIcon: {
-    fontSize: 11,
   },
   spaceBtn: {
-    flex: 1.1,
-    paddingVertical: 9,
-    borderRadius: 8,
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+    flex: 1.25,
+    paddingVertical: 11,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(59, 130, 246, 0.3)',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   spaceBtnText: {
-    color: '#93c5fd',
     fontSize: 12,
     fontWeight: '700',
   },
-
-  // Streaming Tools Grid
   toolsGrid: {
     flexDirection: 'row',
     gap: 8,
   },
   toolBtn: {
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 13,
     paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
+    gap: 6,
   },
   toolBtnTitle: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#e2e8f0',
+  },
+  keyPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
   },
   toolBtnKey: {
-    fontSize: 9.5,
-    color: '#64748b',
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
   },
 });

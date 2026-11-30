@@ -7,8 +7,6 @@ import {
   ScrollView,
   useWindowDimensions,
 } from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
-import { CyberTokens } from '../theme/cyberTokens';
 import { useTheme } from '../theme/ThemeContext';
 import { socketService } from '../services/SocketService';
 import { hapticsService } from '../services/HapticsService';
@@ -22,8 +20,24 @@ interface MacroShortcut {
   description: string;
   keys: string[];
   actionType: 'shortcut' | 'key';
-  accentColor?: string;
+  isDanger?: boolean;
 }
+
+const KEY_DISPLAY_MAP: Record<string, string> = {
+  ctrl: 'Ctrl',
+  shift: 'Shift',
+  alt: 'Alt',
+  win: 'Win',
+  esc: 'Esc',
+  tab: 'Tab',
+  left: '←',
+  right: '→',
+  media_volume_mute: 'Mute',
+  media_play_pause: 'Play/Pause',
+};
+
+const formatKeyLabel = (raw: string) =>
+  KEY_DISPLAY_MAP[raw.toLowerCase()] || raw.toUpperCase();
 
 const MACRO_LIST: MacroShortcut[] = [
   // Windows & Navigation
@@ -34,7 +48,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Cycle open windows (Task Switcher)',
     keys: ['alt', 'tab'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.blue,
   },
   {
     id: 'win_d',
@@ -43,16 +56,15 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Minimize or restore all windows',
     keys: ['win', 'd'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.blue,
   },
   {
     id: 'win_l',
     category: 'windows',
-    title: 'Lock Workstation',
-    description: 'Instantly lock PC screen',
+    title: 'Lock PC',
+    description: 'Instantly lock workstation screen',
     keys: ['win', 'l'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.crimson,
+    isDanger: true,
   },
   {
     id: 'win_e',
@@ -61,7 +73,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Open file manager window',
     keys: ['win', 'e'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.amber,
   },
   {
     id: 'win_r',
@@ -70,16 +81,15 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Open Windows Run prompt',
     keys: ['win', 'r'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.teal,
   },
   {
     id: 'task_mgr',
     category: 'windows',
     title: 'Task Manager',
-    description: 'Direct Task Manager shortcut',
+    description: 'Open Windows Task Manager',
     keys: ['ctrl', 'shift', 'esc'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.crimson,
+    isDanger: true,
   },
   {
     id: 'snap_left',
@@ -88,7 +98,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Snap active window to left half',
     keys: ['win', 'left'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.cyan,
   },
   {
     id: 'snap_right',
@@ -97,7 +106,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Snap active window to right half',
     keys: ['win', 'right'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.cyan,
   },
   {
     id: 'alt_f4',
@@ -106,7 +114,7 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Quit or close active application',
     keys: ['alt', 'f4'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.crimson,
+    isDanger: true,
   },
 
   // Document & Text Editing
@@ -117,7 +125,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Copy selection to clipboard',
     keys: ['ctrl', 'c'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.teal,
   },
   {
     id: 'ctrl_v',
@@ -126,7 +133,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Paste clipboard contents',
     keys: ['ctrl', 'v'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.teal,
   },
   {
     id: 'ctrl_x',
@@ -135,7 +141,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Cut selection to clipboard',
     keys: ['ctrl', 'x'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.amber,
   },
   {
     id: 'ctrl_z',
@@ -144,7 +149,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Undo last edit or change',
     keys: ['ctrl', 'z'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.purple,
   },
   {
     id: 'ctrl_y',
@@ -153,7 +157,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Redo undone action',
     keys: ['ctrl', 'y'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.purple,
   },
   {
     id: 'ctrl_a',
@@ -162,7 +165,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Select all text or items in view',
     keys: ['ctrl', 'a'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.blue,
   },
   {
     id: 'ctrl_s',
@@ -171,7 +173,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Save current document or project',
     keys: ['ctrl', 's'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.emerald,
   },
   {
     id: 'ctrl_f',
@@ -180,7 +181,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Search document or web page',
     keys: ['ctrl', 'f'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.cyan,
   },
 
   // Web Browser Shortcuts
@@ -191,7 +191,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Open a fresh browser tab',
     keys: ['ctrl', 't'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.teal,
   },
   {
     id: 'close_tab',
@@ -200,7 +199,7 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Close active browser tab',
     keys: ['ctrl', 'w'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.crimson,
+    isDanger: true,
   },
   {
     id: 'reopen_tab',
@@ -209,7 +208,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Restore last closed tab',
     keys: ['ctrl', 'shift', 't'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.amber,
   },
   {
     id: 'refresh_page',
@@ -218,7 +216,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Refresh current web page',
     keys: ['ctrl', 'r'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.blue,
   },
   {
     id: 'address_bar',
@@ -227,7 +224,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Focus URL bar to type website',
     keys: ['ctrl', 'l'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.cyan,
   },
   {
     id: 'zoom_in',
@@ -236,7 +232,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Increase page zoom scale',
     keys: ['ctrl', '='],
     actionType: 'shortcut',
-    accentColor: CyberTokens.emerald,
   },
   {
     id: 'zoom_out',
@@ -245,18 +240,16 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Decrease page zoom scale',
     keys: ['ctrl', '-'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.emerald,
   },
 
   // Media & Utilities
   {
     id: 'screenshot',
     category: 'media',
-    title: 'Take Screenshot',
+    title: 'Screenshot',
     description: 'Windows Snipping tool area capture',
     keys: ['win', 'shift', 's'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.purple,
   },
   {
     id: 'project_display',
@@ -265,7 +258,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Switch monitor mirror / extend modes',
     keys: ['win', 'p'],
     actionType: 'shortcut',
-    accentColor: CyberTokens.amber,
   },
   {
     id: 'media_mute',
@@ -274,7 +266,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Mute / unmute PC system audio',
     keys: ['media_volume_mute'],
     actionType: 'key',
-    accentColor: CyberTokens.crimson,
   },
   {
     id: 'media_play',
@@ -283,7 +274,6 @@ const MACRO_LIST: MacroShortcut[] = [
     description: 'Toggle current media playback',
     keys: ['media_play_pause'],
     actionType: 'key',
-    accentColor: CyberTokens.teal,
   },
 ];
 
@@ -292,16 +282,35 @@ interface ShortcutsScreenProps {
   accentColor?: string;
 }
 
-export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = ({
-  onBack,
-  accentColor: propAccentColor,
-}) => {
-  const { isDark, tokens, accent } = useTheme();
+export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = () => {
+  const { isDark, tokens } = useTheme();
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
-  const accentColor = propAccentColor || accent.primary || tokens.cyan;
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
   const [lastExecutedId, setLastExecutedId] = useState<string | null>(null);
+
+  // Matte monochromatic palette aligned with HomeScreen, MediaScreen & PresentationScreen
+  const mono = {
+    bg: isDark ? '#1e1e20' : '#f4f4f5',
+    card: isDark ? '#27272a' : '#ffffff',
+    elevated: isDark ? '#323236' : '#ececef',
+    border: isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(24, 24, 27, 0.09)',
+    text: isDark ? '#ececef' : '#18181b',
+    subtext: isDark ? '#a1a1aa' : '#52525b',
+    muted: isDark ? '#71717a' : '#71717a',
+    heroBg: isDark ? '#ececef' : '#18181b',
+    heroFg: isDark ? '#18181b' : '#ffffff',
+  };
+
+  const lightShadow = !isDark
+    ? {
+        shadowColor: '#18181b',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        elevation: 2,
+      }
+    : undefined;
 
   const categories: { id: CategoryFilter; label: string }[] = [
     { id: 'all', label: 'All' },
@@ -319,7 +328,7 @@ export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = ({
   const handleExecute = (macro: MacroShortcut) => {
     hapticsService.light();
     setLastExecutedId(macro.id);
-    setTimeout(() => setLastExecutedId(null), 300);
+    setTimeout(() => setLastExecutedId(null), 400);
 
     if (macro.actionType === 'shortcut') {
       socketService.shortcut(macro.keys);
@@ -329,40 +338,9 @@ export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = ({
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#1e1e20' : tokens.bgObsidian }]}>
-      {/* Top Bar */}
-      <View style={[styles.topBar, { backgroundColor: tokens.bgSurface, borderBottomColor: tokens.borderSubtle }]}>
-        {onBack && (
-          <TouchableOpacity
-            style={[
-              styles.backBtn,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(255, 255, 255, 0.08)'
-                  : 'rgba(0, 0, 0, 0.05)',
-                borderColor: tokens.borderSubtle,
-              },
-            ]}
-            onPress={() => {
-              hapticsService.light();
-              onBack();
-            }}
-            activeOpacity={0.8}
-          >
-            <Svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={tokens.textSecondary} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M19 12H5M12 19l-7-7 7-7" />
-            </Svg>
-            <Text style={[styles.backBtnText, { color: tokens.textWhite }]}>Hub</Text>
-          </TouchableOpacity>
-        )}
-
-        <View style={styles.topTitleBox}>
-          <Text style={[styles.topTitleText, { color: tokens.textWhite }]}>Shortcuts & Macros</Text>
-        </View>
-      </View>
-
-      {/* Filter Tabs */}
-      <View style={[styles.filterRow, { backgroundColor: tokens.bgSurface, borderBottomColor: tokens.borderSubtle }]}>
+    <View style={[styles.container, { backgroundColor: mono.bg }]}>
+      {/* Category Filter Strip */}
+      <View style={[styles.filterRow, { borderBottomColor: mono.border }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
           {categories.map((c) => {
             const isSelected = activeCategory === c.id;
@@ -372,12 +350,9 @@ export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = ({
                 style={[
                   styles.filterPill,
                   {
-                    backgroundColor: isDark
-                      ? 'rgba(255, 255, 255, 0.04)'
-                      : 'rgba(0, 0, 0, 0.04)',
-                    borderColor: tokens.borderSubtle,
+                    backgroundColor: isSelected ? mono.heroBg : mono.card,
+                    borderColor: isSelected ? mono.heroBg : mono.border,
                   },
-                  isSelected && [styles.filterPillActive, { borderColor: accentColor }],
                 ]}
                 onPress={() => {
                   hapticsService.light();
@@ -388,8 +363,7 @@ export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = ({
                 <Text
                   style={[
                     styles.filterPillText,
-                    { color: tokens.textSecondary },
-                    isSelected && { color: accentColor, fontWeight: '700' },
+                    { color: isSelected ? mono.heroFg : mono.subtext },
                   ]}
                 >
                   {c.label}
@@ -405,7 +379,6 @@ export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = ({
         <View style={styles.macroGrid}>
           {filteredMacros.map((macro) => {
             const isExecuted = lastExecutedId === macro.id;
-            const cardAccent = macro.accentColor || accentColor;
 
             return (
               <TouchableOpacity
@@ -413,39 +386,54 @@ export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = ({
                 style={[
                   styles.macroCard,
                   {
-                    width: isLandscape ? '31.8%' : '48%',
-                    backgroundColor: isDark ? '#27272a' : tokens.cardBase,
-                    borderColor: tokens.borderSubtle,
+                    width: isLandscape ? '31.8%' : '48.2%',
+                    backgroundColor: mono.card,
+                    borderColor: isExecuted ? mono.heroBg : mono.border,
                   },
-                  isExecuted && [styles.macroCardExecuted, { borderColor: cardAccent }],
+                  lightShadow,
                 ]}
                 onPress={() => handleExecute(macro)}
                 activeOpacity={0.8}
               >
-                {/* Keycaps Pills Header */}
+                {/* Keycap Pills Header */}
                 <View style={styles.keycapsRow}>
                   {macro.keys.map((k, idx) => (
                     <React.Fragment key={idx}>
-                      <View style={[styles.keycapBadge, { borderColor: `${cardAccent}50` }]}>
-                        <Text style={[styles.keycapText, { color: cardAccent }]}>
-                          {k.toUpperCase()}
+                      <View
+                        style={[
+                          styles.keycapBadge,
+                          {
+                            backgroundColor: mono.elevated,
+                            borderColor: macro.isDanger ? `${tokens.crimson}40` : mono.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.keycapText,
+                            { color: macro.isDanger ? tokens.crimson : mono.text },
+                          ]}
+                        >
+                          {formatKeyLabel(k)}
                         </Text>
                       </View>
                       {idx < macro.keys.length - 1 && (
-                        <Text style={styles.plusSign}>+</Text>
+                        <Text style={[styles.plusSign, { color: mono.muted }]}>+</Text>
                       )}
                     </React.Fragment>
                   ))}
                 </View>
 
                 {/* Title & Description */}
-                <Text style={[styles.macroTitle, { color: tokens.textWhite }]}>{macro.title}</Text>
-                <Text style={[styles.macroDescription, { color: tokens.textSecondary }]} numberOfLines={2}>
+                <Text style={[styles.macroTitle, { color: mono.text }]}>{macro.title}</Text>
+                <Text style={[styles.macroDescription, { color: mono.subtext }]} numberOfLines={2}>
                   {macro.description}
                 </Text>
 
                 <View style={styles.cardFooter}>
-                  <Text style={[styles.triggerHint, { color: cardAccent }]}>Tap to trigger ↵</Text>
+                  <Text style={[styles.triggerHint, { color: isExecuted ? tokens.emerald : mono.muted }]}>
+                    {isExecuted ? 'Sent ✓' : 'Tap to trigger ↵'}
+                  </Text>
                 </View>
               </TouchableOpacity>
             );
@@ -459,70 +447,27 @@ export const ShortcutsScreen: React.FC<ShortcutsScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: CyberTokens.bgObsidian,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: CyberTokens.borderSubtle,
-    backgroundColor: CyberTokens.bgSurface,
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderWidth: 1,
-    borderColor: CyberTokens.borderSubtle,
-    marginRight: 10,
-  },
-  backBtnText: {
-    color: '#cbd5e1',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  topTitleBox: {
-    flex: 1,
-  },
-  topTitleText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: CyberTokens.textWhite,
   },
   filterRow: {
-    paddingVertical: 8,
-    backgroundColor: CyberTokens.bgSurface,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: CyberTokens.borderSubtle,
   },
   filterScroll: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     gap: 8,
   },
   filterPill: {
-    paddingVertical: 6,
+    paddingVertical: 7,
     paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: CyberTokens.borderSubtle,
-  },
-  filterPillActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.09)',
   },
   filterPillText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: CyberTokens.textSecondary,
+    fontWeight: '700',
   },
   gridContent: {
-    padding: 12,
+    padding: 14,
     paddingBottom: 28,
   },
   macroGrid: {
@@ -532,63 +477,48 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   macroCard: {
-    width: '48.5%',
-    backgroundColor: CyberTokens.cardBase,
-    borderRadius: CyberTokens.radiusMd,
-    padding: 12,
+    borderRadius: 18,
+    padding: 14,
     borderWidth: 1,
-    borderColor: CyberTokens.borderSubtle,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  macroCardExecuted: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    justifyContent: 'space-between',
+    minHeight: 132,
   },
   keycapsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 3,
-    marginBottom: 8,
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 10,
   },
   keycapBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingVertical: 2,
-    paddingHorizontal: 5,
-    borderRadius: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
     borderWidth: 1,
   },
   keycapText: {
-    fontSize: 9.5,
-    fontWeight: '800',
+    fontSize: 10,
+    fontWeight: '700',
   },
   plusSign: {
     fontSize: 10,
     fontWeight: '700',
-    color: CyberTokens.textMuted,
   },
   macroTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
-    color: CyberTokens.textWhite,
-    marginBottom: 3,
+    marginBottom: 4,
   },
   macroDescription: {
-    fontSize: 10.5,
-    color: CyberTokens.textSecondary,
-    lineHeight: 14,
-    minHeight: 28,
-    marginBottom: 6,
+    fontSize: 11,
+    lineHeight: 15,
+    marginBottom: 8,
   },
   cardFooter: {
-    marginTop: 2,
+    marginTop: 'auto',
   },
   triggerHint: {
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: '700',
   },
 });
-
