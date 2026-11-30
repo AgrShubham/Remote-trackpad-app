@@ -9,8 +9,8 @@ import {
   Animated,
   Easing,
   ActivityIndicator,
+  Image,
 } from 'react-native';
-import Svg, { Circle, Path, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { socketService, ConnectionStatus } from '../services/SocketService';
 import { discoveryService, DiscoveredHost } from '../services/DiscoveryService';
 import { autoConnectService } from '../services/AutoConnectService';
@@ -18,6 +18,8 @@ import { hapticsService } from '../services/HapticsService';
 import { useTheme } from '../theme/ThemeContext';
 import { DarkTokens } from '../theme/cyberTokens';
 import { openOfficialDownloads } from '../config/websiteConfig';
+
+const APP_LOGO = require('../assets/images/app-logo.png');
 
 interface ConnectionGateModalProps {
   visible: boolean;
@@ -30,8 +32,8 @@ export const ConnectionGateModal: React.FC<ConnectionGateModalProps> = ({
   onSkip,
   onConnected,
 }) => {
-  const { isDark, tokens } = useTheme();
-  const styles = useMemo(() => createStyles(tokens, isDark), [tokens, isDark]);
+  const { isDark, tokens, accent } = useTheme();
+  const styles = useMemo(() => createStyles(tokens, accent, isDark), [tokens, accent, isDark]);
   const [hosts, setHosts] = useState<DiscoveredHost[]>([]);
   const [status, setStatus] = useState<ConnectionStatus>(socketService.getStatus());
   const [connectingIp, setConnectingIp] = useState<string | null>(null);
@@ -96,58 +98,70 @@ export const ConnectionGateModal: React.FC<ConnectionGateModalProps> = ({
     onSkip();
   };
 
+  const handleRescan = () => {
+    hapticsService.light();
+    discoveryService.rescan();
+  };
+
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleSkip}>
       <View style={styles.overlay}>
         <View style={styles.card}>
-          {/* Header Radar Animation */}
+          {/* Top Accent Glow Strip */}
+          <View style={[styles.topAccentStrip, { backgroundColor: accent.primary }]} />
+
+          {/* Header Radar + Brand Emblem */}
           <View style={styles.radarWrapper}>
             <Animated.View
               style={[
                 styles.radarWave,
                 {
+                  borderColor: accent.primary,
                   transform: [{ scale: radarPulse }],
                   opacity: radarOpacity,
                 },
               ]}
             />
             <View style={styles.radarCenter}>
-              <Svg width="36" height="36" viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M1 9L12 20L23 9C19.97 5.97 16.19 4 12 4C7.81 4 4.03 5.97 1 9Z"
-                  stroke="#3b82f6"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <Circle cx="12" cy="18" r="1.5" fill="#60a5fa" />
-              </Svg>
+              <Image source={APP_LOGO} style={styles.brandLogoImg} resizeMode="cover" />
             </View>
+          </View>
+
+          <View style={styles.brandBadge}>
+            <View style={[styles.brandBadgeDot, { backgroundColor: accent.primary }]} />
+            <Text style={styles.brandBadgeText}>REMOTE TRACKPAD PRO</Text>
           </View>
 
           {/* Heading */}
           <Text style={styles.title}>Server Connection Required</Text>
           <Text style={styles.subtitle}>
             {status === 'connecting'
-              ? 'Establishing low-latency link to host PC...'
-              : 'The app needs a connection to your PC server to transmit inputs.'}
+              ? 'Establishing low-latency link to host device...'
+              : 'Connect to your Windows, macOS, or Android TV server over Wi-Fi to transmit inputs.'}
           </Text>
 
           {/* Discovered Hosts List */}
           <View style={styles.listContainer}>
             <View style={styles.listHeaderRow}>
-              <Text style={styles.listHeaderTitle}>DETECTED PCS ON WI-FI</Text>
-              <Text style={styles.listHeaderBadge}>
-                {hosts.length} {hosts.length === 1 ? 'PC' : 'PCs'} Found
-              </Text>
+              <Text style={styles.listHeaderTitle}>DETECTED DEVICES ON WI-FI</Text>
+              <View style={styles.listHeaderActions}>
+                <View style={styles.countPill}>
+                  <Text style={styles.listHeaderBadge}>
+                    {hosts.length} {hosts.length === 1 ? 'Found' : 'Found'}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={handleRescan} style={styles.rescanPill} activeOpacity={0.75}>
+                  <Text style={styles.rescanText}>↻ Rescan</Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
             {hosts.length === 0 ? (
               <View style={styles.emptyBox}>
-                <ActivityIndicator size="small" color="#3b82f6" style={{ marginBottom: 8 }} />
-                <Text style={styles.emptyText}>Scanning Wi-Fi for Windows or Android TV server...</Text>
+                <ActivityIndicator size="small" color={accent.primary} style={{ marginBottom: 10 }} />
+                <Text style={styles.emptyText}>Scanning Wi-Fi for host server...</Text>
                 <Text style={styles.emptySubtext}>
-                  Make sure your host server is running and both devices are on the same Wi-Fi.
+                  Make sure the server is running and both devices share the same Wi-Fi network.
                 </Text>
               </View>
             ) : (
@@ -157,7 +171,9 @@ export const ConnectionGateModal: React.FC<ConnectionGateModalProps> = ({
                   return (
                     <View key={`${host.ip}:${host.port}`} style={styles.hostCard}>
                       <View style={styles.hostTopRow}>
-                        <Text style={styles.hostIcon}>🖥️</Text>
+                        <View style={styles.hostIconBadge}>
+                          <Text style={styles.hostIcon}>🖥️</Text>
+                        </View>
                         <View style={styles.hostInfoCol}>
                           <Text style={styles.hostName} numberOfLines={1}>
                             {host.name}
@@ -202,7 +218,7 @@ export const ConnectionGateModal: React.FC<ConnectionGateModalProps> = ({
             activeOpacity={0.8}
           >
             <Text style={styles.downloadPromptText}>
-              Don&apos;t have the Windows or Android TV server? Download ↗
+              Need the Windows, macOS, or TV server? Download ↗
             </Text>
           </TouchableOpacity>
 
@@ -210,7 +226,7 @@ export const ConnectionGateModal: React.FC<ConnectionGateModalProps> = ({
           <TouchableOpacity style={styles.skipButton} onPress={handleSkip} activeOpacity={0.8}>
             <Text style={styles.skipButtonText}>Skip & Use Offline ➔</Text>
             <Text style={styles.skipButtonSubtext}>
-              You can connect or switch servers anytime using the top bar
+              You can connect or switch servers anytime from the top bar
             </Text>
           </TouchableOpacity>
         </View>
@@ -219,11 +235,15 @@ export const ConnectionGateModal: React.FC<ConnectionGateModalProps> = ({
   );
 };
 
-const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
+const createStyles = (
+  tokens: typeof DarkTokens,
+  accent: { primary: string; glow: string; border: string; bgSoft: string },
+  isDark: boolean
+) =>
   StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: isDark ? 'rgba(5, 6, 9, 0.92)' : 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: isDark ? 'rgba(10, 10, 14, 0.90)' : 'rgba(24, 24, 27, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
@@ -232,44 +252,81 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     width: '100%',
     maxWidth: 420,
     backgroundColor: tokens.bgSurface,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: isDark ? 'rgba(59, 130, 246, 0.35)' : 'rgba(37, 99, 235, 0.25)',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: accent.border,
     padding: 22,
+    paddingTop: 26,
     alignItems: 'center',
-    shadowColor: isDark ? '#3b82f6' : '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: isDark ? 0.3 : 0.15,
-    shadowRadius: 20,
-    elevation: 10,
+    overflow: 'hidden',
+    shadowColor: isDark ? accent.primary : '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: isDark ? 0.25 : 0.14,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+  topAccentStrip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    opacity: 0.9,
   },
   radarWrapper: {
-    width: 80,
-    height: 80,
+    width: 82,
+    height: 82,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   radarWave: {
     position: 'absolute',
     width: 76,
     height: 76,
-    borderRadius: 38,
-    borderWidth: 2,
-    borderColor: '#3b82f6',
+    borderRadius: 24,
+    borderWidth: 1.5,
   },
   radarCenter: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: isDark ? '#27272a' : tokens.cardElevated,
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: tokens.cardBase,
     borderWidth: 1.5,
-    borderColor: '#3b82f6',
+    borderColor: accent.border,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  brandLogoImg: {
+    width: '100%',
+    height: '100%',
+  },
+  brandBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 9999,
+    backgroundColor: accent.bgSoft,
+    borderWidth: 1,
+    borderColor: accent.border,
+    marginBottom: 10,
+  },
+  brandBadgeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 6,
+  },
+  brandBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: accent.primary,
+    letterSpacing: 1.4,
+  },
   title: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
     color: tokens.textWhite,
     letterSpacing: 0.3,
@@ -280,18 +337,18 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     fontSize: 12,
     color: tokens.textSecondary,
     textAlign: 'center',
-    lineHeight: 17,
-    paddingHorizontal: 8,
-    marginBottom: 20,
+    lineHeight: 18,
+    paddingHorizontal: 6,
+    marginBottom: 18,
   },
   listContainer: {
     width: '100%',
-    backgroundColor: isDark ? '#1e1e20' : tokens.cardElevated,
-    borderRadius: 14,
+    backgroundColor: isDark ? tokens.bgObsidian : tokens.cardElevated,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: tokens.borderSubtle,
     padding: 14,
-    marginBottom: 18,
+    marginBottom: 14,
   },
   listHeaderRow: {
     flexDirection: 'row',
@@ -303,21 +360,45 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     fontSize: 10,
     fontWeight: '700',
     color: tokens.textMuted,
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
+  },
+  listHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  countPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 9999,
+    backgroundColor: accent.bgSoft,
   },
   listHeaderBadge: {
     fontSize: 10,
-    fontWeight: '600',
-    color: tokens.blue,
+    fontWeight: '700',
+    color: accent.primary,
+  },
+  rescanPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 9999,
+    backgroundColor: tokens.cardBase,
+    borderWidth: 1,
+    borderColor: tokens.borderSubtle,
+  },
+  rescanText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: tokens.textSecondary,
   },
   emptyBox: {
-    paddingVertical: 20,
+    paddingVertical: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: tokens.textWhite,
     marginBottom: 4,
   },
@@ -325,16 +406,16 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     fontSize: 11,
     color: tokens.textMuted,
     textAlign: 'center',
-    paddingHorizontal: 12,
-    lineHeight: 15,
+    paddingHorizontal: 10,
+    lineHeight: 16,
   },
   hostsScroll: {
-    maxHeight: 220,
+    maxHeight: 210,
   },
   hostCard: {
-    backgroundColor: isDark ? '#171a24' : tokens.bgSurface,
+    backgroundColor: tokens.bgSurface,
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: tokens.borderSubtle,
     marginBottom: 10,
@@ -344,9 +425,19 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     alignItems: 'center',
     marginBottom: 10,
   },
-  hostIcon: {
-    fontSize: 24,
+  hostIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: accent.bgSoft,
+    borderWidth: 1,
+    borderColor: accent.border,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: 10,
+  },
+  hostIcon: {
+    fontSize: 18,
   },
   hostInfoCol: {
     flex: 1,
@@ -364,19 +455,19 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
   },
   connectBtnBottom: {
     width: '100%',
-    backgroundColor: '#2563eb',
-    paddingVertical: 9,
-    borderRadius: 8,
+    backgroundColor: accent.primary,
+    paddingVertical: 10,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#2563eb',
+    shadowColor: accent.primary,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.4,
-    shadowRadius: 4,
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
     elevation: 3,
   },
   connectBtnConnecting: {
-    backgroundColor: '#1d4ed8',
+    opacity: 0.85,
   },
   connectingRow: {
     flexDirection: 'row',
@@ -389,18 +480,35 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     fontWeight: '700',
     letterSpacing: 0.3,
   },
+  downloadPromptBtn: {
+    width: '100%',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: accent.bgSoft,
+    borderWidth: 1,
+    borderColor: accent.border,
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  downloadPromptText: {
+    color: accent.primary,
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
   skipButton: {
     width: '100%',
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
+    borderRadius: 14,
+    backgroundColor: tokens.cardElevated,
     borderWidth: 1,
     borderColor: tokens.borderLight,
     alignItems: 'center',
   },
   skipButtonText: {
-    color: tokens.blue,
+    color: tokens.textWhite,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.3,
@@ -409,23 +517,6 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
   skipButtonSubtext: {
     color: tokens.textMuted,
     fontSize: 10,
-    textAlign: 'center',
-  },
-  downloadPromptBtn: {
-    width: '100%',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.12)' : 'rgba(37, 99, 235, 0.08)',
-    borderWidth: 1,
-    borderColor: isDark ? 'rgba(59, 130, 246, 0.3)' : 'rgba(37, 99, 235, 0.25)',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  downloadPromptText: {
-    color: tokens.blue,
-    fontSize: 11,
-    fontWeight: '700',
     textAlign: 'center',
   },
   });

@@ -31,7 +31,7 @@ export interface AppSettings {
 const SETTINGS_STORAGE_KEY = '@remote_mouse_settings_v1';
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  themeMode: 'dark',
+  themeMode: 'system',
   hasCompletedOnboarding: false,
   keepAwake: true,
   hapticsEnabled: true,

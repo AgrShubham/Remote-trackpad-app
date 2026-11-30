@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Remote Trackpad Pro — {{ title }}</title>
+  <style>
+    :root {
+      --bg: #0f1014;
+      --surface: #1b1d24;
+      --border: rgba(255, 255, 255, 0.1);
+      --accent: #14b8a6;
+      --text: #ececef;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      height: 54px;
+      padding: 0 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(20, 184, 166, 0.14);
+      border: 1px solid rgba(20, 184, 166, 0.4);
+      color: var(--accent);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button, a.nav-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    button:hover, a.nav-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    main {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow: hidden;
+    }
+    #streamImg {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      display: none;
+      transition: transform 0.2s ease;
+    }
+    .waiting {
+      text-align: center;
+      max-width: 420px;
+      padding: 28px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+    .waiting h2 { font-size: 17px; margin-bottom: 8px; }
+    .waiting p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Remote Trackpad Pro</span>
+      <span class="pill"><span class="dot"></span><span id="statusText">{{ title }} • Waiting</span></span>
+      {% if mode == 'webcam' %}
+      <span class="pill" id="vcamBadge" style="display:none;"></span>
+      {% endif %}
+    </div>
+    <div class="controls">
+      <a class="nav-btn" href="/mirror">Screen Mirror</a>
+      <a class="nav-btn" href="/webcam">Webcam</a>
+      <button onclick="rotateStream()">↻ Rotate</button>
+      <button onclick="toggleFit()">⛶ Fit/Fill</button>
+      <button onclick="saveSnapshot()">📷 Snapshot</button>
+      <button onclick="toggleFullscreen()">⛶ Fullscreen</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <img id="streamImg" alt="{{ title }}" />
+    <div class="waiting" id="waitingBox">
+      <h2>Waiting for {{ title }} stream…</h2>
+      <p>
+        Open <strong>Show on PC</strong> in the Remote Trackpad Pro mobile app and tap
+        <strong>Start {{ title }}</strong>. Frames will appear here automatically.
+      </p>
+    </div>
+  </main>
+
+  <script>
+    const mode = "{{ mode }}";
+    const mediaPort = {{ media_port }};
+    const img = document.getElementById("streamImg");
+    const waitingBox = document.getElementById("waitingBox");
+    const statusText = document.getElementById("statusText");
+    let rotation = 0;
+    let fillMode = false;
+    let currentUrl = null;
+    let fpsCounter = 0;
+    let lastFpsAt = performance.now();
+
+    function rotateStream() {
+      rotation = (rotation + 90) % 360;
+      img.style.transform = `rotate(${rotation}deg)`;
+    }
+
+    function toggleFit() {
+      fillMode = !fillMode;
+      img.style.objectFit = fillMode ? "cover" : "contain";
+      img.style.width = fillMode ? "100%" : "auto";
+      img.style.height = fillMode ? "100%" : "auto";
+    }
+
+    function saveSnapshot() {
+      if (!img.src || img.style.display === "none") return;
+      const a = document.createElement("a");
+      a.href = img.src;
+      a.download = `remote-trackpad-${mode}-${Date.now()}.jpg`;
+      a.click();
+    }
+
+    function toggleFullscreen() {
+      const stage = document.getElementById("stage");
+      if (!document.fullscreenElement) stage.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    }
+
+    function connectWs() {
+      const wsProto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${wsProto}://${location.hostname}:${mediaPort}/ws/${mode}?role=viewer`);
+      ws.binaryType = "blob";
+
+      ws.onmessage = (evt) => {
+        const nextUrl = URL.createObjectURL(evt.data);
+        img.onload = () => {
+          if (currentUrl) URL.revokeObjectURL(currentUrl);
+          currentUrl = nextUrl;
+        };
+        img.src = nextUrl;
+        img.style.display = "block";
+        waitingBox.style.display = "none";
+
+        fpsCounter++;
+        const now = performance.now();
+        if (now - lastFpsAt >= 1000) {
+          const fps = Math.round((fpsCounter * 1000) / (now - lastFpsAt));
+          statusText.textContent = `LIVE • ${fps} FPS`;
+          fpsCounter = 0;
+          lastFpsAt = now;
+        }
+      };
+
+      ws.onclose = () => {
+        statusText.textContent = "Reconnecting…";
+        setTimeout(connectWs, 1500);
+      };
+      ws.onerror = () => ws.close();
+    }
+
+    async function pollMediaStatus() {
+      try {
+        const res = await fetch("/api/media/status");
+        const data = await res.json();
+        const ch = data[mode];
+        if (!ch || !ch.active) {
+          img.style.display = "none";
+          waitingBox.style.display = "block";
+          statusText.textContent = "Waiting for Phone";
+        }
+        const vcam = document.getElementById("vcamBadge");
+        if (vcam && data.virtual_cam) {
+          vcam.style.display = "inline-flex";
+          vcam.textContent = data.virtual_cam.available
+            ? `Virtual Cam: ${data.virtual_cam.backend || "Ready"}`
+            : "Virtual Cam: Browser Preview (Install OBS Virtual Cam for Zoom/Teams)";
+        }
+      } catch (_) {}
+    }
+
+    connectWs();
+    setInterval(pollMediaStatus, 2000);
+    pollMediaStatus();
+  </script>
+</body>
+</html>
+

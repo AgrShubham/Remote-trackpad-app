@@ -285,6 +285,26 @@ class SocketService {
       this.socket?.off('xinput_status', handler);
     };
   }
+
+  public openPcUrl(path: '/' | '/mirror' | '/webcam') {
+    if (!this.socket || !this.socket.connected) return;
+    this.socket.emit('open_pc_url', { path });
+  }
+
+  public queryMediaStatus(cb: (status: any) => void): () => void {
+    if (!this.socket || !this.socket.connected) {
+      cb(null);
+      return () => {};
+    }
+    const handler = (data: any) => {
+      cb(data);
+    };
+    this.socket.on('media_status', handler);
+    this.socket.emit('get_media_status');
+    return () => {
+      this.socket?.off('media_status', handler);
+    };
+  }
 }
 
 export const socketService = new SocketService();

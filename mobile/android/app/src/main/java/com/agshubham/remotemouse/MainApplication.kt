@@ -17,7 +17,9 @@ class MainApplication : Application(), ReactApplication {
     override val reactNativeHost: ReactNativeHost =
         object : DefaultReactNativeHost(this) {
             override fun getPackages(): List<ReactPackage> =
-                PackageList(this).packages
+                PackageList(this).packages.apply {
+                    add(RemoteMouseMediaPackage())
+                }
 
             override fun getJSMainModuleName(): String = "index"
 

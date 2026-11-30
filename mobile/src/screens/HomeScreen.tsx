@@ -7,12 +7,15 @@ import {
   ScrollView,
   StatusBar,
   useWindowDimensions,
+  Image,
 } from 'react-native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import { CyberTokens } from '../theme/cyberTokens';
 import { useTheme } from '../theme/ThemeContext';
 import { ConnectionStatus, socketService } from '../services/SocketService';
 import { hapticsService } from '../services/HapticsService';
+
+const APP_LOGO = require('../assets/images/app-logo.png');
 
 export type ControlDeckType =
   | 'touchpad'
@@ -41,7 +44,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenServerSwitcher,
   accentColor: propAccentColor,
 }) => {
-  const { isDark, tokens, toggleTheme, accent } = useTheme();
+  const { isDark, tokens, accent } = useTheme();
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
 
@@ -95,33 +98,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top App Branding Bar with Instant Theme Switcher */}
+        {/* Top App Branding Bar */}
         <View style={styles.topBar}>
           <View style={styles.titleRow}>
-            <View style={[styles.brandDot, { backgroundColor: accentColor }]} />
+            <View style={[styles.brandLogoWrap, { borderColor: mono.border }]}>
+              <Image source={APP_LOGO} style={styles.brandLogoImg} resizeMode="cover" fadeDuration={0} />
+            </View>
             <Text style={[styles.brandTitle, { color: mono.text }]}>Remote Mouse</Text>
             <View style={[styles.proBadge, { borderColor: mono.border, backgroundColor: mono.elevated }]}>
               <Text style={[styles.proBadgeText, { color: mono.subtext }]}>PRO</Text>
             </View>
           </View>
-
-          <TouchableOpacity
-            style={[
-              styles.themeToggleBtn,
-              { backgroundColor: mono.card, borderColor: mono.border },
-            ]}
-            onPress={() => {
-              hapticsService.light();
-              toggleTheme();
-            }}
-            activeOpacity={0.8}
-            focusable={false}
-            accessibilityLabel="Switch light and dark theme"
-          >
-            <Text style={[styles.themeToggleLabel, { color: mono.text }]}>
-              {isDark ? '☀ Light' : '☾ Dark'}
-            </Text>
-          </TouchableOpacity>
         </View>
 
         {/* Hero Connection Card */}
@@ -410,10 +397,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  brandDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
+  brandLogoWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  brandLogoImg: {
+    width: '100%',
+    height: '100%',
   },
   brandTitle: {
     fontSize: 18,
@@ -430,16 +423,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 0.6,
-  },
-  themeToggleBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  themeToggleLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
   },
   heroCard: {
     borderRadius: 18,

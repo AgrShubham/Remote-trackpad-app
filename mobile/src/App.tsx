@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   SafeAreaView,
   StatusBar,
@@ -8,6 +8,8 @@ import {
   TouchableOpacity,
   Modal,
   Platform,
+  BackHandler,
+  ToastAndroid,
 } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { CyberTokens } from './theme/cyberTokens';
@@ -16,12 +18,10 @@ import { socketService, ConnectionStatus } from './services/SocketService';
 import { autoConnectService } from './services/AutoConnectService';
 import { hapticsService } from './services/HapticsService';
 import { settingsService, ACCENT_PALETTES, AppSettings } from './services/SettingsService';
-import { authService, UserProfile } from './services/AuthService';
 import { ConnectionModal } from './components/ConnectionModal';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { SplashScreen } from './screens/SplashScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
-import { LoginScreen } from './screens/LoginScreen';
 import { ConnectionGateModal } from './components/ConnectionGateModal';
 import { ServerSwitcherBar } from './components/ServerSwitcherBar';
 import { ServerSwitcherDrawer } from './components/ServerSwitcherDrawer';
@@ -38,9 +38,6 @@ import { ShowOnPcScreen } from './screens/ShowOnPcScreen';
 function AppContent() {
   const { isDark, tokens, accent } = useTheme();
   const [showSplash, setShowSplash] = useState(true);
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(authService.getCurrentUser());
-  const [hasSkippedAuth, setHasSkippedAuth] = useState(authService.hasSkipped());
-  const [showLoginModal, setShowLoginModal] = useState(false);
   const [connectionGateSkipped, setConnectionGateSkipped] = useState(false);
   const [switcherDrawerVisible, setSwitcherDrawerVisible] = useState(false);
 
@@ -55,6 +52,60 @@ function AppContent() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [settings, setSettings] = useState<AppSettings>(settingsService.getSettings());
   const [launchApplied, setLaunchApplied] = useState(false);
+  const lastBackPressRef = useRef<number>(0);
+
+  useEffect(() => {
+    const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (showSplash) {
+        return true;
+      }
+      if (modalVisible) {
+        setModalVisible(false);
+        return true;
+      }
+      if (switcherDrawerVisible) {
+        setSwitcherDrawerVisible(false);
+        return true;
+      }
+      if (connectionStatus !== 'connected' && !connectionGateSkipped && settings.hasCompletedOnboarding) {
+        setConnectionGateSkipped(true);
+        return true;
+      }
+      if (bottomTab === 'remote' && currentDeck !== null) {
+        setIsFullscreen(false);
+        setCurrentDeck(null);
+        return true;
+      }
+      if (bottomTab !== 'remote') {
+        setBottomTab('remote');
+        setCurrentDeck(null);
+        setIsFullscreen(false);
+        setSettingsSubViewActive(false);
+        return true;
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        return false;
+      }
+      lastBackPressRef.current = now;
+      if (Platform.OS === 'android') {
+        ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
+      }
+      return true;
+    });
+
+    return () => backSub.remove();
+  }, [
+    showSplash,
+    modalVisible,
+    switcherDrawerVisible,
+    connectionStatus,
+    connectionGateSkipped,
+    settings.hasCompletedOnboarding,
+    bottomTab,
+    currentDeck,
+  ]);
 
   useEffect(() => {
     if (!showSplash && !launchApplied && settings.hasCompletedOnboarding) {
@@ -79,15 +130,9 @@ function AppContent() {
       setSettings(newSettings);
     });
 
-    const unsubAuth = authService.subscribe((user, skipped) => {
-      setCurrentUser(user);
-      setHasSkippedAuth(skipped);
-    });
-
     return () => {
       unsubSocket();
       unsubSettings();
-      unsubAuth();
     };
   }, []);
 
@@ -103,16 +148,6 @@ function AppContent() {
     return (
       <OnboardingScreen
         onComplete={() => settingsService.updateSetting('hasCompletedOnboarding', true)}
-      />
-    );
-  }
-
-  // 2. Authentication Screen Phase (First time launch if not logged in and not skipped)
-  if (!currentUser && !hasSkippedAuth) {
-    return (
-      <LoginScreen
-        onSuccess={() => {}}
-        onSkip={() => {}}
       />
     );
   }
@@ -380,7 +415,6 @@ function AppContent() {
         ) : (
           /* Full-Screen Settings Tab */
           <SettingsScreen
-            onOpenLogin={() => setShowLoginModal(true)}
             onOpenServerSwitcher={() => setSwitcherDrawerVisible(true)}
             onSubViewChange={setSettingsSubViewActive}
           />
@@ -418,14 +452,6 @@ function AppContent() {
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
       />
-
-      {/* In-App Login Modal (Invoked from Settings if guest user wants to sign in) */}
-      <Modal visible={showLoginModal} animationType="slide">
-        <LoginScreen
-          onSuccess={() => setShowLoginModal(false)}
-          onSkip={() => setShowLoginModal(false)}
-        />
-      </Modal>
     </SafeAreaView>
   );
 }

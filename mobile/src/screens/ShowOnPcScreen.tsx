@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,17 +7,33 @@ import {
   ScrollView,
   Share,
   useWindowDimensions,
+  Alert,
 } from 'react-native';
-import Svg, { Path, Rect, Circle } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { CyberTokens } from '../theme/cyberTokens';
 import { useTheme } from '../theme/ThemeContext';
 import { socketService } from '../services/SocketService';
 import { hapticsService } from '../services/HapticsService';
+import { screenMirrorService, MirrorState } from '../services/ScreenMirrorService';
+import { webcamService, WebcamState } from '../services/WebcamService';
+import { WebcamPreviewView } from '../components/WebcamPreview';
 
 interface ShowOnPcScreenProps {
   serverIp: string;
   serverName: string;
   accentColor?: string;
+}
+
+type MirrorQuality = '540p' | '720p' | '1080p';
+type WebcamRes = '720p' | '1080p';
+
+interface ServerMediaStatus {
+  media_port?: number;
+  virtual_cam?: {
+    available: boolean;
+    active: boolean;
+    backend?: string | null;
+  };
 }
 
 export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
@@ -30,9 +46,49 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
   const isLandscape = width > height;
   const accentColor = propAccentColor || accent.primary;
   const isConnected = socketService.getStatus() === 'connected';
-  const webPortalUrl = isConnected && serverIp
-    ? `http://${serverIp}:${socketService.getPort()}`
-    : 'Connect to PC to view portal URL';
+  const serverPort = socketService.getPort();
+  const webPortalUrl =
+    isConnected && serverIp
+      ? `http://${serverIp}:${serverPort}`
+      : 'Connect to PC to view portal URL';
+
+  const [mirrorQuality, setMirrorQuality] = useState<MirrorQuality>('720p');
+  const [webcamRes, setWebcamRes] = useState<WebcamRes>('720p');
+  const [batteryDim, setBatteryDim] = useState(false);
+  const [autoOpenPc, setAutoOpenPc] = useState(true);
+
+  const [mirrorState, setMirrorState] = useState<MirrorState>({
+    active: false,
+    paused: false,
+    fps: 0,
+    error: null,
+  });
+
+  const [webcamState, setWebcamState] = useState<WebcamState>({
+    active: false,
+    facing: 'front',
+    torch: false,
+    mirror: true,
+    fps: 0,
+    error: null,
+  });
+
+  const [serverMedia, setServerMedia] = useState<ServerMediaStatus | null>(null);
+
+  useEffect(() => {
+    const unsubMirror = screenMirrorService.subscribe(setMirrorState);
+    const unsubWebcam = webcamService.subscribe(setWebcamState);
+    const unsubMedia = socketService.queryMediaStatus((status) => {
+      if (status) setServerMedia(status);
+    });
+    return () => {
+      unsubMirror();
+      unsubWebcam();
+      unsubMedia();
+    };
+  }, [isConnected, serverIp]);
+
+  const mediaPort = serverMedia?.media_port || 5003;
 
   const handleShareUrl = async () => {
     if (!isConnected || !serverIp) return;
@@ -42,17 +98,72 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
         message: `Remote PC Web Portal: ${webPortalUrl}`,
         url: webPortalUrl,
       });
-    } catch (e) {
-      // Ignore share dismissal
+    } catch (_) {}
+  };
+
+  const handleToggleMirror = async () => {
+    hapticsService.medium();
+    if (mirrorState.active) {
+      screenMirrorService.stop();
+      return;
+    }
+    if (!isConnected || !serverIp) {
+      Alert.alert('Server Required', 'Connect to your PC server first to start Screen Mirroring.');
+      return;
+    }
+    try {
+      const widthMap: Record<MirrorQuality, { w: number; q: number }> = {
+        '540p': { w: 540, q: 62 },
+        '720p': { w: 720, q: 68 },
+        '1080p': { w: 1080, q: 74 },
+      };
+      const cfg = widthMap[mirrorQuality];
+      await screenMirrorService.start(serverIp, mediaPort, cfg.w, cfg.q);
+      if (autoOpenPc) {
+        socketService.openPcUrl('/mirror');
+      }
+    } catch (err: any) {
+      Alert.alert('Screen Mirroring', err?.message || 'Could not start screen mirroring.');
     }
   };
+
+  const handleToggleWebcam = async () => {
+    hapticsService.medium();
+    if (webcamState.active) {
+      webcamService.stop();
+      setBatteryDim(false);
+      return;
+    }
+    if (!isConnected || !serverIp) {
+      Alert.alert('Server Required', 'Connect to your PC server first to stream your webcam.');
+      return;
+    }
+    try {
+      const dims = webcamRes === '1080p' ? { w: 1920, h: 1080 } : { w: 1280, h: 720 };
+      await webcamService.start(serverIp, {
+        mediaPort,
+        facing: webcamState.facing,
+        width: dims.w,
+        height: dims.h,
+        quality: 72,
+        mirror: webcamState.mirror,
+      });
+      if (autoOpenPc && !serverMedia?.virtual_cam?.available) {
+        socketService.openPcUrl('/webcam');
+      }
+    } catch (err: any) {
+      Alert.alert('HD Phone Webcam', err?.message || 'Could not start camera stream.');
+    }
+  };
+
+  const vcamAvailable = Boolean(serverMedia?.virtual_cam?.available);
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#1e1e20' : tokens.bgObsidian }]}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          isLandscape && { maxWidth: 680, width: '100%', alignSelf: 'center', paddingBottom: 116 },
+          isLandscape && { maxWidth: 720, width: '100%', alignSelf: 'center', paddingBottom: 116 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -60,14 +171,22 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
         <View style={styles.header}>
           <Text style={[styles.headerTitle, { color: tokens.textWhite }]}>Show on PC</Text>
           <Text style={[styles.headerSubtitle, { color: tokens.textSecondary }]}>
-            Share screen, cast photos & stream webcam directly to your PC
+            Mirror your phone display or stream HD camera directly to your PC
           </Text>
         </View>
 
-        {/* Hero Web Portal Link Card */}
-        <View style={[styles.portalCard, { backgroundColor: tokens.cardBase, borderColor: isConnected ? `${accentColor}50` : tokens.borderSubtle }]}>
+        {/* PC Web Receiver Card */}
+        <View
+          style={[
+            styles.portalCard,
+            {
+              backgroundColor: tokens.cardBase,
+              borderColor: isConnected ? accent.border : tokens.borderSubtle,
+            },
+          ]}
+        >
           <View style={styles.portalCardHeader}>
-            <View style={[styles.iconBox, { backgroundColor: `${accentColor}18` }]}>
+            <View style={[styles.iconBox, { backgroundColor: accent.bgSoft }]}>
               <Svg width="22" height="22" viewBox="0 0 24 24" fill="none">
                 <Rect x="2" y="3" width="20" height="14" rx="2" stroke={accentColor} strokeWidth="2" />
                 <Path d="M8 21h8M12 17v4" stroke={accentColor} strokeWidth="2" strokeLinecap="round" />
@@ -76,72 +195,400 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
             <View style={styles.portalTitleBox}>
               <Text style={[styles.portalCardTitle, { color: tokens.textWhite }]}>PC Web Receiver</Text>
               <Text style={[styles.portalCardSubtitle, { color: tokens.textSecondary }]}>
-                {isConnected ? `Hosted on ${serverName || 'PC'}` : 'Offline'}
+                {isConnected ? `Connected to ${serverName || 'PC'} • Port ${serverPort}` : 'Offline'}
               </Text>
             </View>
+            <TouchableOpacity
+              style={[
+                styles.autoOpenPill,
+                {
+                  backgroundColor: autoOpenPc ? accent.bgSoft : tokens.cardElevated,
+                  borderColor: autoOpenPc ? accent.border : tokens.borderSubtle,
+                },
+              ]}
+              onPress={() => {
+                hapticsService.light();
+                setAutoOpenPc(!autoOpenPc);
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.autoOpenText, { color: autoOpenPc ? accentColor : tokens.textMuted }]}>
+                {autoOpenPc ? 'Auto-Open PC' : 'Manual Open'}
+              </Text>
+            </TouchableOpacity>
           </View>
 
-          <View style={[styles.urlContainer, { backgroundColor: isDark ? 'rgba(0, 0, 0, 0.3)' : 'rgba(0, 0, 0, 0.04)', borderColor: tokens.borderSubtle }]}>
-            <Text style={[styles.urlLabel, { color: tokens.textMuted }]}>Browser Access URL:</Text>
-            <Text style={[styles.urlText, { color: tokens.textWhite }]} selectable>{webPortalUrl}</Text>
-          </View>
-
-          <TouchableOpacity
-            style={[styles.shareBtn, !isConnected && styles.shareBtnDisabled, { backgroundColor: accentColor }]}
-            onPress={handleShareUrl}
-            disabled={!isConnected}
-            activeOpacity={0.8}
+          <View
+            style={[
+              styles.urlContainer,
+              {
+                backgroundColor: isDark ? 'rgba(0, 0, 0, 0.25)' : 'rgba(0, 0, 0, 0.04)',
+                borderColor: tokens.borderSubtle,
+              },
+            ]}
           >
-            <Text style={styles.shareBtnText}>Share / Copy Portal Link ↗</Text>
-          </TouchableOpacity>
+            <Text style={[styles.urlLabel, { color: tokens.textMuted }]}>Browser Access URL</Text>
+            <Text style={[styles.urlText, { color: tokens.textWhite }]} selectable>
+              {webPortalUrl}
+            </Text>
+          </View>
+
+          <View style={styles.portalActionRow}>
+            <TouchableOpacity
+              style={[
+                styles.secondaryBtn,
+                !isConnected && styles.btnDisabled,
+                { backgroundColor: tokens.cardElevated, borderColor: tokens.borderSubtle },
+              ]}
+              onPress={() => {
+                hapticsService.light();
+                socketService.openPcUrl('/mirror');
+              }}
+              disabled={!isConnected}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.secondaryBtnText, { color: tokens.textWhite }]}>Open Mirror ↗</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.secondaryBtn,
+                !isConnected && styles.btnDisabled,
+                { backgroundColor: tokens.cardElevated, borderColor: tokens.borderSubtle },
+              ]}
+              onPress={() => {
+                hapticsService.light();
+                socketService.openPcUrl('/webcam');
+              }}
+              disabled={!isConnected}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.secondaryBtnText, { color: tokens.textWhite }]}>Open Cam ↗</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.shareCompactBtn,
+                !isConnected && styles.btnDisabled,
+                { backgroundColor: accentColor },
+              ]}
+              onPress={handleShareUrl}
+              disabled={!isConnected}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.shareBtnText}>Share</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Feature Cards Grid */}
-        <View style={styles.featuresGrid}>
-          {/* 1. Screen Mirroring Card */}
-          <View style={[styles.featureCard, { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle }]}>
+        {/* 1. Screen Mirroring Interactive Card */}
+        <View
+          style={[
+            styles.featureCard,
+            {
+              backgroundColor: tokens.cardBase,
+              borderColor: mirrorState.active ? accent.border : tokens.borderSubtle,
+            },
+          ]}
+        >
+          <View style={styles.cardTopRow}>
             <View style={[styles.featureIcon, { backgroundColor: `${tokens.blue}18` }]}>
-              <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <Svg width="22" height="22" viewBox="0 0 24 24" fill="none">
                 <Rect x="2" y="4" width="20" height="14" rx="2.5" stroke={tokens.blue} strokeWidth="2" />
                 <Path d="M9 18l3-3 3 3" stroke={tokens.blue} strokeWidth="1.8" strokeLinecap="round" />
               </Svg>
             </View>
-            <Text style={[styles.featureTitle, { color: tokens.textWhite }]}>Screen Mirroring</Text>
-            <Text style={[styles.featureDescription, { color: tokens.textSecondary }]}>
-              Cast your phone screen in real-time onto the PC desktop monitor with zero setup.
-            </Text>
-            <View style={styles.badgeRow}>
-              <View style={[styles.badgePill, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)' }]}>
-                <Text style={[styles.badgeText, { color: tokens.textMuted }]}>Local Wi-Fi</Text>
-              </View>
+            <View style={styles.cardTitleCol}>
+              <Text style={[styles.featureTitle, { color: tokens.textWhite }]}>Screen Mirroring</Text>
+              <Text style={[styles.featureSubtitle, { color: tokens.textSecondary }]}>
+                Cast phone display to PC monitor over local Wi-Fi
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.statusPill,
+                {
+                  backgroundColor: mirrorState.active
+                    ? mirrorState.paused
+                      ? `${tokens.amber}20`
+                      : `${tokens.emerald}22`
+                    : tokens.cardElevated,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusPillText,
+                  {
+                    color: mirrorState.active
+                      ? mirrorState.paused
+                        ? tokens.amber
+                        : tokens.emerald
+                      : tokens.textMuted,
+                  },
+                ]}
+              >
+                {mirrorState.active
+                  ? mirrorState.paused
+                    ? 'PAUSED'
+                    : `LIVE • ${mirrorState.fps} FPS`
+                  : 'READY'}
+              </Text>
             </View>
           </View>
 
-          {/* 2. Webcam & Mic Stream */}
-          <View style={[styles.featureCard, { backgroundColor: tokens.cardBase, borderColor: tokens.borderSubtle }]}>
+          {/* Quality Selector */}
+          <View style={styles.chipRow}>
+            {(['540p', '720p', '1080p'] as MirrorQuality[]).map((q) => {
+              const selected = mirrorQuality === q;
+              return (
+                <TouchableOpacity
+                  key={q}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: selected ? accent.bgSoft : tokens.cardElevated,
+                      borderColor: selected ? accent.border : tokens.borderSubtle,
+                    },
+                  ]}
+                  disabled={mirrorState.active}
+                  onPress={() => {
+                    hapticsService.light();
+                    setMirrorQuality(q);
+                  }}
+                >
+                  <Text style={[styles.chipText, { color: selected ? accentColor : tokens.textSecondary }]}>
+                    {q === '540p' ? '540p Fast' : q === '720p' ? '720p HD' : '1080p Crisp'}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              style={[
+                styles.primaryActionBtn,
+                {
+                  backgroundColor: mirrorState.active ? tokens.crimson : accentColor,
+                  flex: 1,
+                },
+              ]}
+              onPress={handleToggleMirror}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.primaryActionText}>
+                {mirrorState.active ? 'Stop Mirroring' : 'Start Screen Mirroring'}
+              </Text>
+            </TouchableOpacity>
+
+            {mirrorState.active && (
+              <TouchableOpacity
+                style={[
+                  styles.pauseBtn,
+                  {
+                    backgroundColor: mirrorState.paused ? accent.bgSoft : tokens.cardElevated,
+                    borderColor: mirrorState.paused ? accent.border : tokens.borderSubtle,
+                  },
+                ]}
+                onPress={() => {
+                  hapticsService.light();
+                  screenMirrorService.setPaused(!mirrorState.paused);
+                }}
+              >
+                <Text style={[styles.pauseBtnText, { color: mirrorState.paused ? accentColor : tokens.textWhite }]}>
+                  {mirrorState.paused ? 'Resume' : 'Privacy Pause'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
+        {/* 2. HD Phone Webcam Interactive Card */}
+        <View
+          style={[
+            styles.featureCard,
+            {
+              backgroundColor: tokens.cardBase,
+              borderColor: webcamState.active ? accent.border : tokens.borderSubtle,
+            },
+          ]}
+        >
+          <View style={styles.cardTopRow}>
             <View style={[styles.featureIcon, { backgroundColor: `${tokens.purple}18` }]}>
-              <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <Svg width="22" height="22" viewBox="0 0 24 24" fill="none">
                 <Path d="M23 7l-7 5 7 5V7z" stroke={tokens.purple} strokeWidth="2" strokeLinejoin="round" />
                 <Rect x="1" y="5" width="15" height="14" rx="2" stroke={tokens.purple} strokeWidth="2" />
               </Svg>
             </View>
-            <Text style={[styles.featureTitle, { color: tokens.textWhite }]}>HD Phone Webcam</Text>
-            <Text style={[styles.featureDescription, { color: tokens.textSecondary }]}>
-              Turn your smartphone camera into a wireless HD PC webcam for Zoom, Teams and OBS.
-            </Text>
-            <View style={styles.badgeRow}>
-              <View style={[styles.badgePill, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)' }]}>
-                <Text style={[styles.badgeText, { color: tokens.textMuted }]}>1080p Stream</Text>
-              </View>
+            <View style={styles.cardTitleCol}>
+              <Text style={[styles.featureTitle, { color: tokens.textWhite }]}>HD Phone Webcam</Text>
+              <Text style={[styles.featureSubtitle, { color: tokens.textSecondary }]}>
+                Wireless camera for Zoom, Teams, Meet & OBS
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.statusPill,
+                {
+                  backgroundColor: webcamState.active ? `${tokens.emerald}22` : tokens.cardElevated,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusPillText,
+                  { color: webcamState.active ? tokens.emerald : tokens.textMuted },
+                ]}
+              >
+                {webcamState.active ? `LIVE • ${webcamState.fps} FPS` : 'READY'}
+              </Text>
             </View>
           </View>
+
+          {/* Virtual Camera Backend Status */}
+          <View
+            style={[
+              styles.vcamBanner,
+              {
+                backgroundColor: vcamAvailable ? `${tokens.emerald}14` : tokens.cardElevated,
+                borderColor: vcamAvailable ? `${tokens.emerald}40` : tokens.borderSubtle,
+              },
+            ]}
+          >
+            <Text style={[styles.vcamText, { color: vcamAvailable ? tokens.emerald : tokens.textSecondary }]}>
+              {vcamAvailable
+                ? `✔ Virtual Camera Ready: ${serverMedia?.virtual_cam?.backend || 'OBS / UnityCapture'}`
+                : 'ℹ Browser Preview Mode — Install OBS Virtual Camera on PC to select in Zoom/Teams'}
+            </Text>
+          </View>
+
+          {/* Live Local Camera Preview */}
+          {webcamState.active && (
+            <View style={styles.previewWrap}>
+              <WebcamPreviewView style={styles.previewBox} />
+              {batteryDim && (
+                <TouchableOpacity
+                  style={styles.dimOverlay}
+                  onPress={() => setBatteryDim(false)}
+                  activeOpacity={1}
+                >
+                  <Text style={styles.dimText}>Webcam Streaming (Battery Saver Dim) • Tap to Wake</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+
+          {/* Resolution Selector */}
+          <View style={styles.chipRow}>
+            {(['720p', '1080p'] as WebcamRes[]).map((res) => {
+              const selected = webcamRes === res;
+              return (
+                <TouchableOpacity
+                  key={res}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: selected ? accent.bgSoft : tokens.cardElevated,
+                      borderColor: selected ? accent.border : tokens.borderSubtle,
+                    },
+                  ]}
+                  disabled={webcamState.active}
+                  onPress={() => {
+                    hapticsService.light();
+                    setWebcamRes(res);
+                  }}
+                >
+                  <Text style={[styles.chipText, { color: selected ? accentColor : tokens.textSecondary }]}>
+                    {res === '720p' ? '720p HD (Fast)' : '1080p Full HD'}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Active Camera Controls */}
+          {webcamState.active && (
+            <View style={styles.chipRow}>
+              <TouchableOpacity
+                style={[styles.chip, { backgroundColor: tokens.cardElevated, borderColor: tokens.borderSubtle }]}
+                onPress={() => {
+                  hapticsService.light();
+                  webcamService.switchCamera();
+                }}
+              >
+                <Text style={[styles.chipText, { color: tokens.textWhite }]}>
+                  🔄 {webcamState.facing === 'front' ? 'Front' : 'Back'}
+                </Text>
+              </TouchableOpacity>
+
+              {webcamState.facing === 'back' && (
+                <TouchableOpacity
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: webcamState.torch ? accent.bgSoft : tokens.cardElevated,
+                      borderColor: webcamState.torch ? accent.border : tokens.borderSubtle,
+                    },
+                  ]}
+                  onPress={() => {
+                    hapticsService.light();
+                    webcamService.setTorch(!webcamState.torch);
+                  }}
+                >
+                  <Text style={[styles.chipText, { color: webcamState.torch ? accentColor : tokens.textWhite }]}>
+                    🔦 Torch
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: batteryDim ? accent.bgSoft : tokens.cardElevated,
+                    borderColor: batteryDim ? accent.border : tokens.borderSubtle,
+                  },
+                ]}
+                onPress={() => {
+                  hapticsService.light();
+                  setBatteryDim(!batteryDim);
+                }}
+              >
+                <Text style={[styles.chipText, { color: batteryDim ? accentColor : tokens.textWhite }]}>
+                  🌙 Dim
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <TouchableOpacity
+            style={[
+              styles.primaryActionBtn,
+              { backgroundColor: webcamState.active ? tokens.crimson : accentColor },
+            ]}
+            onPress={handleToggleWebcam}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.primaryActionText}>
+              {webcamState.active ? 'Stop HD Webcam' : 'Start HD Phone Webcam'}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* Security & Local Network Notice */}
-        <View style={[styles.noticeBox, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.03)', borderColor: tokens.borderSubtle }]}>
+        <View
+          style={[
+            styles.noticeBox,
+            {
+              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.03)',
+              borderColor: tokens.borderSubtle,
+            },
+          ]}
+        >
           <Text style={styles.noticeIcon}>🔒</Text>
           <Text style={[styles.noticeText, { color: tokens.textSecondary }]}>
-            Streamed completely offline through your local Wi-Fi or Windows Mobile Hotspot. No video or audio leaves your private network.
+            Streamed completely offline over your local Wi-Fi or Windows Mobile Hotspot. Zero cloud upload.
           </Text>
         </View>
       </ScrollView>
@@ -155,46 +602,39 @@ const styles = StyleSheet.create({
     backgroundColor: CyberTokens.bgObsidian,
   },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 100,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 120,
+    gap: 14,
   },
   header: {
-    marginBottom: 16,
+    marginBottom: 2,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '800',
-    color: CyberTokens.textWhite,
-    letterSpacing: 0.3,
+    letterSpacing: -0.3,
   },
   headerSubtitle: {
-    fontSize: 12,
-    color: CyberTokens.textSecondary,
-    marginTop: 3,
-    lineHeight: 17,
+    fontSize: 13,
+    marginTop: 4,
+    lineHeight: 18,
   },
   portalCard: {
-    backgroundColor: CyberTokens.cardBase,
-    borderRadius: CyberTokens.radiusLg,
+    borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 4,
   },
   portalCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
     marginBottom: 12,
+    gap: 10,
   },
   iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -202,112 +642,201 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   portalCardTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
-    color: CyberTokens.textWhite,
   },
   portalCardSubtitle: {
-    fontSize: 12,
-    color: CyberTokens.textSecondary,
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  autoOpenPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  autoOpenText: {
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   urlContainer: {
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
-    borderRadius: 8,
-    padding: 10,
+    borderRadius: 12,
+    padding: 11,
     borderWidth: 1,
-    borderColor: CyberTokens.borderSubtle,
     marginBottom: 12,
   },
   urlLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: CyberTokens.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: 10.5,
+    fontWeight: '600',
     marginBottom: 3,
   },
   urlText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: CyberTokens.textWhite,
+    fontSize: 13.5,
+    fontWeight: '700',
   },
-  shareBtn: {
+  portalActionRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  secondaryBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  shareCompactBtn: {
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  shareBtnDisabled: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-  },
   shareBtnText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
-  featuresGrid: {
-    gap: 12,
-    marginBottom: 16,
+  btnDisabled: {
+    opacity: 0.45,
   },
   featureCard: {
-    backgroundColor: CyberTokens.cardBase,
-    borderRadius: CyberTokens.radiusMd,
-    padding: 14,
+    borderRadius: 18,
+    padding: 16,
     borderWidth: 1,
-    borderColor: CyberTokens.borderSubtle,
+    gap: 12,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   featureIcon: {
     width: 40,
     height: 40,
-    borderRadius: 10,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+  },
+  cardTitleCol: {
+    flex: 1,
   },
   featureTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: CyberTokens.textWhite,
-    marginBottom: 4,
   },
-  featureDescription: {
-    fontSize: 12,
-    color: CyberTokens.textSecondary,
-    lineHeight: 16,
-    marginBottom: 10,
+  featureSubtitle: {
+    fontSize: 11.5,
+    marginTop: 2,
   },
-  badgeRow: {
-    flexDirection: 'row',
+  statusPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  badgePill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-  },
-  badgeText: {
+  statusPillText: {
     fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  vcamBanner: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  vcamText: {
+    fontSize: 11,
     fontWeight: '600',
-    color: CyberTokens.textSecondary,
+    lineHeight: 16,
+  },
+  previewWrap: {
+    width: '100%',
+    height: 190,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+    position: 'relative',
+  },
+  previewBox: {
+    width: '100%',
+    height: '100%',
+  },
+  dimOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.94)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  dimText: {
+    color: '#71717a',
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  chipRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  chip: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  chipText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  primaryActionBtn: {
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryActionText: {
+    color: '#ffffff',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  pauseBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pauseBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   noticeBox: {
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 10,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: CyberTokens.borderSubtle,
+    gap: 10,
   },
   noticeIcon: {
     fontSize: 16,
   },
   noticeText: {
     flex: 1,
-    fontSize: 11,
-    color: CyberTokens.textMuted,
-    lineHeight: 15,
+    fontSize: 11.5,
+    lineHeight: 16,
   },
 });
-

@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Share,
   PanResponder,
+  BackHandler,
 } from 'react-native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import {
@@ -21,7 +22,6 @@ import {
 } from '../services/SettingsService';
 import { hapticsService } from '../services/HapticsService';
 import { socketService, ConnectionStatus } from '../services/SocketService';
-import { authService, UserProfile } from '../services/AuthService';
 import { userStorageService } from '../services/UserStorageService';
 import { useTheme } from '../theme/ThemeContext';
 import { DarkTokens } from '../theme/cyberTokens';
@@ -30,7 +30,6 @@ import { openOfficialDownloads } from '../config/websiteConfig';
 export type SettingsSubView = 'main' | 'remote' | 'diagnostics' | 'troubleshoot' | 'faq';
 
 interface SettingsScreenProps {
-  onOpenLogin?: () => void;
   onOpenServerSwitcher?: () => void;
   onSubViewChange?: (isSubView: boolean) => void;
 }
@@ -139,7 +138,6 @@ const SettingSlider: React.FC<SettingSliderProps> = ({
 };
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
-  onOpenLogin,
   onOpenServerSwitcher,
   onSubViewChange,
 }) => {
@@ -149,7 +147,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [subView, setSubView] = useState<SettingsSubView>('main');
   const [settings, setSettings] = useState<AppSettings>(settingsService.getSettings());
   const [resetConfirm, setResetConfirm] = useState(false);
-  const [user, setUser] = useState<UserProfile | null>(authService.getCurrentUser());
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(userStorageService.getLastSyncedTime());
   const [connStatus, setConnStatus] = useState<ConnectionStatus>(socketService.getStatus());
@@ -158,7 +155,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   useEffect(() => {
     const unsubSettings = settingsService.subscribe(setSettings);
-    const unsubAuth = authService.subscribe((u) => setUser(u));
     const unsubSync = userStorageService.subscribe((t, s) => {
       setLastSyncedAt(t);
       setIsSyncing(s);
@@ -169,7 +165,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     });
     return () => {
       unsubSettings();
-      unsubAuth();
       unsubSync();
       unsubSocket();
     };
@@ -180,6 +175,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setSubView(view);
     onSubViewChange?.(view !== 'main');
   };
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (subView !== 'main') {
+        navigateSubView('main');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [subView]);
 
   const handleToggle = <K extends keyof AppSettings>(key: K) => {
     hapticsService.light();
@@ -695,98 +701,51 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         {/* Top Page Title */}
         <Text style={styles.pageTitle}>Settings</Text>
 
-        {/* Hero Account & Cloud Sync Banner */}
-        <View style={[styles.heroCard, { borderColor: `${accent.primary}40` }]}>
-          {user && !user.isGuest ? (
-            <View>
-              <View style={styles.profileRow}>
-                <View
-                  style={[
-                    styles.avatarCircle,
-                    { backgroundColor: accent.bgSoft, borderColor: accent.primary },
-                  ]}
-                >
-                  <Text style={[styles.avatarInitial, { color: accent.primary }]}>
-                    {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowTitle}>{user.displayName}</Text>
-                  <Text style={styles.rowSubtitle} numberOfLines={1}>
-                    {user.email}
-                  </Text>
-                  <Text style={{ fontSize: 11, color: tokens.statusConnected, fontWeight: '600', marginTop: 2 }}>
-                    {isSyncing
-                      ? 'Syncing preferences...'
-                      : lastSyncedAt
-                      ? `Synced • ${new Date(lastSyncedAt).toLocaleTimeString()}`
-                      : 'Cloud Backup Active'}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.accountActions}>
-                <TouchableOpacity
-                  style={[styles.smallBtn, { borderColor: accent.border }]}
-                  onPress={() => {
-                    hapticsService.light();
-                    userStorageService.syncToCloud();
-                  }}
-                  disabled={isSyncing}
-                >
-                  {isSyncing ? (
-                    <ActivityIndicator size="small" color={accent.primary} />
-                  ) : (
-                    <Text style={{ color: accent.primary, fontWeight: '700', fontSize: 12 }}>
-                      Sync Now
-                    </Text>
-                  )}
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.logoutBtn}
-                  onPress={() => {
-                    hapticsService.light();
-                    authService.logout();
-                  }}
-                >
-                  <Text style={{ color: '#ef4444', fontWeight: '700', fontSize: 12 }}>Sign Out</Text>
-                </TouchableOpacity>
-              </View>
+        {/* Local Storage & Snapshot Banner */}
+        <View style={[styles.heroCard, { borderColor: tokens.borderSubtle }]}>
+          <View style={styles.guestRow}>
+            <View style={[styles.iconBox, { backgroundColor: accent.bgSoft, width: 44, height: 44 }]}>
+              <Svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"
+                  stroke={accent.primary}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <Path
+                  d="M17 21v-8H7v8M7 3v5h8"
+                  stroke={accent.primary}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
             </View>
-          ) : (
-            <View style={styles.guestRow}>
-              <View style={[styles.iconBox, { backgroundColor: accent.bgSoft, width: 44, height: 44 }]}>
-                <Svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                  <Path
-                    d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"
-                    stroke={accent.primary}
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </Svg>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>Sync your PC Remote setup</Text>
-                <Text style={styles.rowSubtitle}>
-                  Back up gamepad layouts, sensitivities & servers
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={[styles.pillCta, { backgroundColor: accent.primary }]}
-                onPress={async () => {
-                  hapticsService.light();
-                  if (onOpenLogin) {
-                    onOpenLogin();
-                  } else {
-                    await authService.loginWithGoogle();
-                  }
-                }}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.pillCtaText}>Sign In</Text>
-              </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowTitle}>Local Device Storage</Text>
+              <Text style={styles.rowSubtitle}>
+                {lastSyncedAt
+                  ? `Snapshot saved • ${new Date(lastSyncedAt).toLocaleTimeString()}`
+                  : 'All settings, themes & gamepad layouts are saved locally'}
+              </Text>
             </View>
-          )}
+            <TouchableOpacity
+              style={[styles.pillCta, { backgroundColor: accent.primary }]}
+              onPress={() => {
+                hapticsService.light();
+                userStorageService.syncToCloud();
+              }}
+              disabled={isSyncing}
+              activeOpacity={0.85}
+            >
+              {isSyncing ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <Text style={styles.pillCtaText}>Backup</Text>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Section 1: Display */}

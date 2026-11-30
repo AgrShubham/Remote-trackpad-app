@@ -1,18 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { authService, UserProfile } from './AuthService';
 
 const SETTINGS_KEY = '@remote_mouse_settings_v1';
 const RECENT_SERVERS_KEY = '@remote_mouse_recent_servers_v1';
-const GAMEPAD_BINDINGS_KEY = '@remote_mouse_gamepad_bindings_v1';
-const GAMEPAD_LAYOUT_KEY = '@remote_mouse_gamepad_layout_v1';
-const GAMEPAD_DEADZONE_KEY = '@remote_mouse_gamepad_deadzone_v1';
-const GAMEPAD_SENSITIVITY_KEY = '@remote_mouse_gamepad_sensitivity_v1';
+const GAMEPAD_BINDINGS_KEY = '@remote_mouse_gp_bindings';
+const GAMEPAD_LAYOUT_KEY = '@remote_mouse_gp_custom_layouts_v1';
+const GAMEPAD_PROFILES_KEY = '@remote_mouse_gp_profiles_v1';
+const GAMEPAD_DEADZONE_KEY = '@remote_mouse_gp_deadzone';
+const GAMEPAD_SENSITIVITY_KEY = '@remote_mouse_gp_sensitivity';
+const LOCAL_BACKUP_KEY = '@remote_mouse_local_backup_v1';
 
 export interface UserPreferencesBackup {
   settings: string | null;
   recentServers: string | null;
   gamepadBindings: string | null;
   gamepadLayout: string | null;
+  gamepadProfiles: string | null;
   gamepadDeadzone: string | null;
   gamepadSensitivity: string | null;
   lastSyncedAt: number;
@@ -30,11 +32,16 @@ class UserStorageService {
   }
 
   private async init() {
-    authService.subscribe((user) => {
-      if (user && !user.isGuest) {
-        this.syncFromCloud(user.uid);
+    try {
+      const raw = await AsyncStorage.getItem(LOCAL_BACKUP_KEY);
+      if (raw) {
+        const parsed: UserPreferencesBackup = JSON.parse(raw);
+        this.lastSyncedAt = parsed.lastSyncedAt || null;
+        this.notify();
       }
-    });
+    } catch (e) {
+      console.warn('[UserStorageService] Failed to read local backup timestamp:', e);
+    }
   }
 
   public subscribe(listener: SyncListener): () => void {
@@ -52,14 +59,9 @@ class UserStorageService {
   }
 
   /**
-   * Collects all active device preferences and uploads them to the user's cloud store.
+   * Snapshots all active device preferences and stores them locally in AsyncStorage.
    */
   public async syncToCloud(): Promise<boolean> {
-    const user = authService.getCurrentUser();
-    if (!user || user.isGuest) {
-      return false; // Guests use local storage only
-    }
-
     this.isSyncing = true;
     this.notify();
 
@@ -69,6 +71,7 @@ class UserStorageService {
         recentServers,
         gamepadBindings,
         gamepadLayout,
+        gamepadProfiles,
         gamepadDeadzone,
         gamepadSensitivity,
       ] = await Promise.all([
@@ -76,27 +79,28 @@ class UserStorageService {
         AsyncStorage.getItem(RECENT_SERVERS_KEY),
         AsyncStorage.getItem(GAMEPAD_BINDINGS_KEY),
         AsyncStorage.getItem(GAMEPAD_LAYOUT_KEY),
+        AsyncStorage.getItem(GAMEPAD_PROFILES_KEY),
         AsyncStorage.getItem(GAMEPAD_DEADZONE_KEY),
         AsyncStorage.getItem(GAMEPAD_SENSITIVITY_KEY),
       ]);
 
+      const now = Date.now();
       const backup: UserPreferencesBackup = {
         settings,
         recentServers,
         gamepadBindings,
         gamepadLayout,
+        gamepadProfiles,
         gamepadDeadzone,
         gamepadSensitivity,
-        lastSyncedAt: Date.now(),
+        lastSyncedAt: now,
       };
 
-      const cloudKey = `@remote_mouse_cloud_backup_${user.uid}`;
-      await AsyncStorage.setItem(cloudKey, JSON.stringify(backup));
-
-      this.lastSyncedAt = backup.lastSyncedAt;
+      await AsyncStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(backup));
+      this.lastSyncedAt = now;
       return true;
     } catch (e) {
-      console.warn('[UserStorageService] Cloud sync failed:', e);
+      console.warn('[UserStorageService] Local backup failed:', e);
       return false;
     } finally {
       this.isSyncing = false;
@@ -104,30 +108,21 @@ class UserStorageService {
     }
   }
 
-  /**
-   * Downloads and applies cloud preferences for the current authenticated user.
-   */
-  public async syncFromCloud(uid: string): Promise<boolean> {
+  public async restoreFromLocalBackup(): Promise<boolean> {
     this.isSyncing = true;
     this.notify();
 
     try {
-      const cloudKey = `@remote_mouse_cloud_backup_${uid}`;
-      const data = await AsyncStorage.getItem(cloudKey);
-
-      if (!data) {
-        // First time login - upload current local settings to cloud
-        await this.syncToCloud();
-        return true;
-      }
+      const data = await AsyncStorage.getItem(LOCAL_BACKUP_KEY);
+      if (!data) return false;
 
       const backup: UserPreferencesBackup = JSON.parse(data);
-
       const restorePromises: Promise<any>[] = [];
       if (backup.settings) restorePromises.push(AsyncStorage.setItem(SETTINGS_KEY, backup.settings));
       if (backup.recentServers) restorePromises.push(AsyncStorage.setItem(RECENT_SERVERS_KEY, backup.recentServers));
       if (backup.gamepadBindings) restorePromises.push(AsyncStorage.setItem(GAMEPAD_BINDINGS_KEY, backup.gamepadBindings));
       if (backup.gamepadLayout) restorePromises.push(AsyncStorage.setItem(GAMEPAD_LAYOUT_KEY, backup.gamepadLayout));
+      if (backup.gamepadProfiles) restorePromises.push(AsyncStorage.setItem(GAMEPAD_PROFILES_KEY, backup.gamepadProfiles));
       if (backup.gamepadDeadzone) restorePromises.push(AsyncStorage.setItem(GAMEPAD_DEADZONE_KEY, backup.gamepadDeadzone));
       if (backup.gamepadSensitivity) restorePromises.push(AsyncStorage.setItem(GAMEPAD_SENSITIVITY_KEY, backup.gamepadSensitivity));
 
@@ -135,7 +130,7 @@ class UserStorageService {
       this.lastSyncedAt = backup.lastSyncedAt || Date.now();
       return true;
     } catch (e) {
-      console.warn('[UserStorageService] Cloud restore failed:', e);
+      console.warn('[UserStorageService] Local restore failed:', e);
       return false;
     } finally {
       this.isSyncing = false;
@@ -145,4 +140,3 @@ class UserStorageService {
 }
 
 export const userStorageService = new UserStorageService();
-

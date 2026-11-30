@@ -7,10 +7,13 @@ import {
   Easing,
   Dimensions,
   StatusBar,
+  Image,
 } from 'react-native';
-import Svg, { Circle, Path, Defs, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeContext';
 import { DarkTokens } from '../theme/cyberTokens';
+
+const APP_LOGO = require('../assets/images/app-logo.png');
 
 const { width } = Dimensions.get('window');
 
@@ -19,26 +22,19 @@ interface SplashScreenProps {
 }
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
-  const { isDark, tokens } = useTheme();
-  const styles = useMemo(() => createStyles(tokens, isDark), [tokens, isDark]);
-  const pulseAnim = useRef(new Animated.Value(0.9)).current;
-  const ringScale1 = useRef(new Animated.Value(0.8)).current;
-  const ringOpacity1 = useRef(new Animated.Value(0.8)).current;
-  const ringScale2 = useRef(new Animated.Value(0.5)).current;
-  const ringOpacity2 = useRef(new Animated.Value(0.9)).current;
-  const contentFade = useRef(new Animated.Value(0)).current;
+  const { isDark, tokens, accent } = useTheme();
+  const styles = useMemo(() => createStyles(tokens, accent, isDark), [tokens, accent, isDark]);
+  const pulseAnim = useRef(new Animated.Value(0.95)).current;
+  const ringScale1 = useRef(new Animated.Value(0.85)).current;
+  const ringOpacity1 = useRef(new Animated.Value(0.75)).current;
+  const ringScale2 = useRef(new Animated.Value(0.65)).current;
+  const ringOpacity2 = useRef(new Animated.Value(0.85)).current;
+  const contentFade = useRef(new Animated.Value(1)).current;
   const containerFade = useRef(new Animated.Value(1)).current;
   const progressAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // 1. Content Fade In
-    Animated.timing(contentFade, {
-      toValue: 1,
-      duration: 400,
-      useNativeDriver: true,
-    }).start();
-
-    // 2. Pulse Logo Loop
+    // 1. Pulse Logo Loop
     const pulseLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -101,12 +97,12 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
     // 5. Progress Bar
     Animated.timing(progressAnim, {
       toValue: 1,
-      duration: 1100,
+      duration: 1400,
       easing: Easing.out(Easing.quad),
       useNativeDriver: false,
     }).start();
 
-    // 6. Transition Out after ~1.4 seconds
+    // 6. Transition Out after ~1.6 seconds
     const timer = setTimeout(() => {
       Animated.timing(containerFade, {
         toValue: 0,
@@ -118,7 +114,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
         ring2Loop.stop();
         onFinish();
       });
-    }, 1300);
+    }, 1600);
 
     return () => {
       clearTimeout(timer);
@@ -145,8 +141,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
         <Svg width={width} height={width} viewBox="0 0 200 200">
           <Defs>
             <RadialGradient id="splashGlow" cx="50%" cy="50%" r="50%">
-              <Stop offset="0%" stopColor="#3b82f6" stopOpacity={isDark ? '0.25' : '0.15'} />
-              <Stop offset="60%" stopColor="#1e3a8a" stopOpacity="0.06" />
+              <Stop offset="0%" stopColor={accent.primary} stopOpacity={isDark ? '0.28' : '0.16'} />
+              <Stop offset="55%" stopColor={tokens.cyan} stopOpacity={isDark ? '0.08' : '0.05'} />
               <Stop offset="100%" stopColor={tokens.bgObsidian} stopOpacity="0" />
             </RadialGradient>
           </Defs>
@@ -155,13 +151,14 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       </View>
 
       <Animated.View style={[styles.contentWrapper, { opacity: contentFade }]}>
-        {/* Animated Radar Center */}
+        {/* Animated Radar + Official Brand Logo */}
         <View style={styles.radarContainer}>
           {/* Radar Ring 1 */}
           <Animated.View
             style={[
               styles.radarRing,
               {
+                borderColor: accent.primary,
                 transform: [{ scale: ringScale1 }],
                 opacity: ringOpacity1,
               },
@@ -173,53 +170,33 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
             style={[
               styles.radarRing,
               {
-                borderColor: '#60a5fa',
+                borderColor: tokens.cyan,
                 transform: [{ scale: ringScale2 }],
                 opacity: ringOpacity2,
               },
             ]}
           />
 
-          {/* Emblem Icon Core */}
+          {/* Official Logo Container */}
           <Animated.View
             style={[
-              styles.iconCore,
+              styles.logoFrame,
               {
                 transform: [{ scale: pulseAnim }],
               },
             ]}
           >
-            <Svg width="52" height="52" viewBox="0 0 24 24" fill="none">
-              {/* Wireless Signal Waves */}
-              <Path
-                d="M4.93 4.93C8.83 1.02 15.17 1.02 19.07 4.93"
-                stroke="#60a5fa"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-              />
-              <Path
-                d="M7.76 7.76C10.1 5.42 13.9 5.42 16.24 7.76"
-                stroke="#3b82f6"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-              />
-              {/* Trackpad / Gamepad Controller Surface */}
-              <Path
-                d="M6 13C6 11.34 7.34 10 9 10H15C16.66 10 18 11.34 18 13V18C18 19.66 16.66 21 15 21H9C7.34 21 6 19.66 6 18V13Z"
-                fill="rgba(59, 130, 246, 0.25)"
-                stroke="#93c5fd"
-                strokeWidth="2"
-              />
-              {/* Center Dot */}
-              <Circle cx="12" cy="15.5" r="1.8" fill="#ffffff" />
-            </Svg>
+            <Image source={APP_LOGO} style={styles.logoImage} resizeMode="cover" fadeDuration={0} />
           </Animated.View>
         </View>
 
         {/* Branding Typography */}
         <View style={styles.titleSection}>
           <Text style={styles.brandTitle}>Remote Trackpad Pro</Text>
-          <Text style={styles.brandSubtitle}>HIGH-PRECISION WIRELESS INTERFACE</Text>
+          <View style={styles.subtitlePill}>
+            <View style={[styles.subtitleDot, { backgroundColor: accent.primary }]} />
+            <Text style={styles.brandSubtitle}>HIGH-PRECISION WIRELESS INTERFACE</Text>
+          </View>
         </View>
 
         {/* Loading Progress Subsystem */}
@@ -239,7 +216,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   );
 };
 
-const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
+const createStyles = (
+  tokens: typeof DarkTokens,
+  accent: { primary: string; glow: string; border: string; bgSoft: string },
+  isDark: boolean
+) =>
   StyleSheet.create({
   container: {
     ...StyleSheet.absoluteFillObject,
@@ -258,74 +239,95 @@ const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
     justifyContent: 'center',
   },
   radarContainer: {
-    width: 140,
-    height: 140,
+    width: 156,
+    height: 156,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 32,
+    marginBottom: 30,
   },
   radarRing: {
     position: 'absolute',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
+    width: 132,
+    height: 132,
+    borderRadius: 40,
     borderWidth: 1.5,
-    borderColor: '#3b82f6',
   },
-  iconCore: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
+  logoFrame: {
+    width: 108,
+    height: 108,
+    borderRadius: 28,
     backgroundColor: tokens.cardBase,
     borderWidth: 1.5,
-    borderColor: isDark ? 'rgba(59, 130, 246, 0.6)' : 'rgba(37, 99, 235, 0.45)',
+    borderColor: accent.border,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#3b82f6',
+    shadowColor: accent.primary,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: isDark ? 0.8 : 0.25,
+    shadowOpacity: isDark ? 0.65 : 0.25,
     shadowRadius: 24,
-    elevation: 12,
+    elevation: 14,
+  },
+  logoImage: {
+    width: '100%',
+    height: '100%',
   },
   titleSection: {
     alignItems: 'center',
-    marginBottom: 40,
+    marginBottom: 38,
   },
   brandTitle: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '800',
     color: tokens.textWhite,
-    letterSpacing: 0.6,
-    marginBottom: 6,
+    letterSpacing: 0.5,
+    marginBottom: 10,
+  },
+  subtitlePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 9999,
+    backgroundColor: accent.bgSoft,
+    borderWidth: 1,
+    borderColor: accent.border,
+  },
+  subtitleDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 7,
   },
   brandSubtitle: {
     fontSize: 10,
     fontWeight: '700',
-    color: tokens.blue,
-    letterSpacing: 2.2,
+    color: accent.primary,
+    letterSpacing: 1.6,
   },
   loadingSection: {
-    width: 200,
+    width: 264,
     alignItems: 'center',
   },
   progressBarTrack: {
-    width: '100%',
-    height: 3,
-    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
+    width: 216,
+    height: 3.5,
+    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(24, 24, 27, 0.08)',
     borderRadius: 2,
     overflow: 'hidden',
     marginBottom: 10,
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#3b82f6',
+    backgroundColor: accent.primary,
     borderRadius: 2,
   },
   statusCaption: {
     fontSize: 9,
     fontWeight: '600',
     color: tokens.textMuted,
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
+    textAlign: 'center',
   },
   footer: {
     position: 'absolute',

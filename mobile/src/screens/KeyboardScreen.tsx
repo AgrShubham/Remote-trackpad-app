@@ -28,11 +28,11 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
   onToggleFullscreen,
   onBack,
 }) => {
-  const { isDark, tokens } = useTheme();
+  const { isDark, tokens, accent } = useTheme();
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
   const [typedText, setTypedText] = useState('');
-  const [activeDeck, setActiveDeck] = useState<'qwerty' | 'nav'>('qwerty');
+  const [activeDeck, setActiveDeck] = useState<'qwerty' | 'symbols1' | 'symbols2' | 'fn_nav'>('qwerty');
   const [isShiftActive, setIsShiftActive] = useState(false);
   const [isCapsActive, setIsCapsActive] = useState(false);
   const [isCtrlLatched, setIsCtrlLatched] = useState(false);
@@ -392,8 +392,8 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
           </TouchableOpacity>
 
           {/* Direct Vertical Scroll Slider */}
-          <View style={styles.scrollStrip} {...scrollStripPanResponder.panHandlers}>
-            <Text style={styles.scrollStripText}>↕ SCROLL</Text>
+          <View style={[styles.scrollStrip, { backgroundColor: accent.bgSoft, borderColor: tokens.borderSubtle }]} {...scrollStripPanResponder.panHandlers}>
+            <Text style={[styles.scrollStripText, { color: accent.primary }]}>↕ SCROLL</Text>
           </View>
 
           <TouchableOpacity
@@ -427,53 +427,120 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
         </View>
       </View>
 
-      {/* ================= 2. MIDDLE UTILITY RIBBON (Above Keyboard) ================= */}
-      <View style={styles.utilityRibbon}>
-        <View style={styles.utilityLeftGroup}>
-          <Keycap label="⎋ Esc" code="esc" widthFactor={1.0} height={35} type="utility" accentColor="#f87171" onPress={handleKeyPress} />
-          <Keycap label="⇥ Tab" code="tab" widthFactor={1.0} height={35} type="utility" onPress={handleKeyPress} />
-          <Keycap label="⌦ Del" code="delete" widthFactor={1.0} height={35} type="utility" onPress={handleKeyPress} />
-          <Keycap
-            label="Caps"
-            code="caps_lock"
-            widthFactor={1.0}
-            height={35}
-            hasLed
-            ledOn={isCapsActive}
-            type="utility"
-            onPress={handleKeyPress}
-          />
-        </View>
-
-        <View style={styles.utilityRightGroup}>
-          {/* Quick Text Input Drawer Toggle */}
-          <TouchableOpacity
-            style={[styles.utilityActionBtn, isQuickTextOpen && styles.utilityActionBtnActive]}
-            onPress={() => {
-              setIsQuickTextOpen(!isQuickTextOpen);
-              hapticsService.light();
-            }}
-            activeOpacity={0.8}
+      {/* ================= 2. GBOARD-STYLE TOP PC TOOLBAR STRIP ================= */}
+      <View
+        style={[
+          styles.utilityRibbon,
+          {
+            backgroundColor: isDark ? '#1a1b1f' : '#e4e6eb',
+            borderColor: tokens.borderSubtle,
+          },
+        ]}
+      >
+        {/* Left Anchor: Fn & Nav Grid (like Gboard's 4-square menu) */}
+        <TouchableOpacity
+          style={[
+            styles.toolbarIconBtn,
+            {
+              backgroundColor: activeDeck === 'fn_nav' ? accent.bgSoft : tokens.cardBase,
+              borderColor: activeDeck === 'fn_nav' ? accent.border : tokens.borderSubtle,
+            },
+          ]}
+          onPress={() => {
+            setActiveDeck(activeDeck === 'fn_nav' ? 'qwerty' : 'fn_nav');
+            hapticsService.light();
+          }}
+          activeOpacity={0.8}
+        >
+          <Text
+            style={[
+              styles.toolbarIconText,
+              { color: activeDeck === 'fn_nav' ? accent.primary : tokens.textWhite },
+            ]}
           >
-            <Text style={[styles.utilityActionBtnText, isQuickTextOpen && styles.utilityActionBtnTextActive]}>
-              📋 Text
-            </Text>
-          </TouchableOpacity>
+            {activeDeck === 'fn_nav' ? 'ABC' : '⊞ Fn'}
+          </Text>
+        </TouchableOpacity>
 
-          {/* QWERTY vs Nav/F-Keys Switcher */}
-          <TouchableOpacity
-            style={[styles.utilityActionBtn, activeDeck === 'nav' && styles.deckPillActive]}
-            onPress={() => {
-              setActiveDeck(activeDeck === 'qwerty' ? 'nav' : 'qwerty');
-              hapticsService.light();
-            }}
-            activeOpacity={0.8}
+        {/* Center Scrollable PC Modifiers & Utility Keys */}
+        <ScrollView
+          horizontal
+          style={styles.toolbarScroll}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.toolbarScrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.toolbarKeyWrap}>
+            <Keycap label="Esc" code="esc" height={32} type="utility" accentColor={tokens.crimson} onPress={handleKeyPress} />
+          </View>
+          <View style={styles.toolbarKeyWrap}>
+            <Keycap label="Tab" code="tab" height={32} type="utility" onPress={handleKeyPress} />
+          </View>
+          <View style={styles.toolbarKeyWrap}>
+            <Keycap
+              label="Ctrl"
+              code="ctrl"
+              height={32}
+              type="modifier"
+              hasLed
+              ledOn={isCtrlLatched}
+              isLatched={isCtrlLatched}
+              onPress={handleKeyPress}
+            />
+          </View>
+          <View style={styles.toolbarKeyWrap}>
+            <Keycap
+              label="Alt"
+              code="alt"
+              height={32}
+              type="modifier"
+              hasLed
+              ledOn={isAltLatched}
+              isLatched={isAltLatched}
+              onPress={handleKeyPress}
+            />
+          </View>
+          <View style={styles.toolbarKeyWrap}>
+            <Keycap
+              label="Caps"
+              code="caps_lock"
+              height={32}
+              type="utility"
+              hasLed
+              ledOn={isCapsActive}
+              isLatched={isCapsActive}
+              onPress={handleKeyPress}
+            />
+          </View>
+          <View style={styles.toolbarKeyWrap}>
+            <Keycap label="Del" code="delete" height={32} type="utility" onPress={handleKeyPress} />
+          </View>
+        </ScrollView>
+
+        {/* Right Anchor: Direct Text / Voice Input Drawer */}
+        <TouchableOpacity
+          style={[
+            styles.toolbarIconBtn,
+            {
+              backgroundColor: isQuickTextOpen ? accent.bgSoft : tokens.cardBase,
+              borderColor: isQuickTextOpen ? accent.border : tokens.borderSubtle,
+            },
+          ]}
+          onPress={() => {
+            setIsQuickTextOpen(!isQuickTextOpen);
+            hapticsService.light();
+          }}
+          activeOpacity={0.8}
+        >
+          <Text
+            style={[
+              styles.toolbarIconText,
+              { color: isQuickTextOpen ? accent.primary : tokens.textWhite },
+            ]}
           >
-            <Text style={[styles.utilityActionBtnText, activeDeck === 'nav' && styles.deckPillTextActive]}>
-              {activeDeck === 'qwerty' ? '⚡ F-Keys' : '🔤 QWERTY'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+            📋 Text
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* Expandable Direct Text Drawer */}
@@ -497,7 +564,7 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
             autoFocus={true}
           />
           <TouchableOpacity
-            style={styles.sendBtn}
+            style={[styles.sendBtn, { backgroundColor: accent.primary }]}
             onPress={handleSendText}
             activeOpacity={0.85}
           >
@@ -511,217 +578,378 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
         style={[
           styles.keyboardChassis,
           {
-            backgroundColor: isDark ? '#0e1017' : '#e2e8f0',
+            backgroundColor: isDark ? '#1a1b1f' : '#e4e6eb',
             borderColor: tokens.borderSubtle,
           },
         ]}
       >
         {activeDeck === 'qwerty' ? (
           <>
-            {/* Row 1: Numbers & Symbols */}
+            {/* Row 1: Gboard Number Row (with long-press symbol hints) */}
             <View style={styles.row}>
-              <Keycap label="1" subLabel="!" code="1" height={40} onPress={handleKeyPress} />
-              <Keycap label="2" subLabel="@" code="2" height={40} onPress={handleKeyPress} />
-              <Keycap label="3" subLabel="#" code="3" height={40} onPress={handleKeyPress} />
-              <Keycap label="4" subLabel="$" code="4" height={40} onPress={handleKeyPress} />
-              <Keycap label="5" subLabel="%" code="5" height={40} onPress={handleKeyPress} />
-              <Keycap label="6" subLabel="^" code="6" height={40} onPress={handleKeyPress} />
-              <Keycap label="7" subLabel="&" code="7" height={40} onPress={handleKeyPress} />
-              <Keycap label="8" subLabel="*" code="8" height={40} onPress={handleKeyPress} />
-              <Keycap label="9" subLabel="(" code="9" height={40} onPress={handleKeyPress} />
-              <Keycap label="0" subLabel=")" code="0" height={40} onPress={handleKeyPress} />
-            </View>
-
-            {/* Row 2: QWERTY */}
-            <View style={styles.row}>
-              {['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'].map((k) => (
+              {[
+                { l: '1', h: '!' },
+                { l: '2', h: '@' },
+                { l: '3', h: '#' },
+                { l: '4', h: '$' },
+                { l: '5', h: '%' },
+                { l: '6', h: '^' },
+                { l: '7', h: '&' },
+                { l: '8', h: '*' },
+                { l: '9', h: '(' },
+                { l: '0', h: ')' },
+              ].map((item) => (
                 <Keycap
-                  key={k}
-                  label={isShiftActive !== isCapsActive ? k : k.toLowerCase()}
-                  code={k.toLowerCase()}
+                  key={item.l}
+                  label={item.l}
+                  hint={item.h}
+                  code={item.l}
+                  longPressCode={item.h}
                   height={44}
+                  showPreviewBubble
                   onPress={handleKeyPress}
                 />
               ))}
             </View>
 
-            {/* Row 3: Home Row (A-L + ;) */}
+            {/* Row 2: Q - P with Gboard secondary symbol hints */}
             <View style={styles.row}>
-              <View style={styles.spacerQuarter} />
-              {['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'].map((k) => (
+              {[
+                { l: 'Q', h: '%' },
+                { l: 'W', h: '\\' },
+                { l: 'E', h: '|' },
+                { l: 'R', h: '=' },
+                { l: 'T', h: '[' },
+                { l: 'Y', h: ']' },
+                { l: 'U', h: '<' },
+                { l: 'I', h: '>' },
+                { l: 'O', h: '{' },
+                { l: 'P', h: '}' },
+              ].map((item) => (
                 <Keycap
-                  key={k}
-                  label={isShiftActive !== isCapsActive ? k : k.toLowerCase()}
-                  code={k.toLowerCase()}
-                  height={44}
+                  key={item.l}
+                  label={isShiftActive !== isCapsActive ? item.l : item.l.toLowerCase()}
+                  hint={item.h}
+                  code={item.l.toLowerCase()}
+                  longPressCode={item.h}
+                  height={46}
+                  showPreviewBubble
                   onPress={handleKeyPress}
                 />
               ))}
-              <Keycap label=";" subLabel=":" code=";" height={44} onPress={handleKeyPress} />
-              <View style={styles.spacerQuarter} />
             </View>
 
-            {/* Row 4: Shift, Bottom Row Letters & Backspace */}
+            {/* Row 3: Centered Gboard Home Row (A - L, 0.5u side spacers) */}
+            <View style={styles.row}>
+              <View style={styles.spacerHalf} />
+              {[
+                { l: 'A', h: '@' },
+                { l: 'S', h: '#' },
+                { l: 'D', h: '$' },
+                { l: 'F', h: '_' },
+                { l: 'G', h: '&' },
+                { l: 'H', h: '-' },
+                { l: 'J', h: '+' },
+                { l: 'K', h: '(' },
+                { l: 'L', h: ')' },
+              ].map((item) => (
+                <Keycap
+                  key={item.l}
+                  label={isShiftActive !== isCapsActive ? item.l : item.l.toLowerCase()}
+                  hint={item.h}
+                  code={item.l.toLowerCase()}
+                  longPressCode={item.h}
+                  height={46}
+                  showPreviewBubble
+                  onPress={handleKeyPress}
+                />
+              ))}
+              <View style={styles.spacerHalf} />
+            </View>
+
+            {/* Row 4: Shift (long-press Caps), Z - M, Backspace (hold-repeat) */}
             <View style={styles.row}>
               <Keycap
-                label="⇧ Shift"
+                label={isCapsActive ? '⇪' : '⇧'}
                 code="shift"
-                widthFactor={1.35}
-                height={44}
+                longPressCode="caps_lock"
+                longPressLabel="Caps"
+                widthFactor={1.45}
+                height={46}
                 type="modifier"
                 hasLed
-                ledOn={isShiftActive}
-                isLatched={isShiftActive}
+                ledOn={isShiftActive || isCapsActive}
+                isLatched={isShiftActive || isCapsActive}
                 onPress={handleKeyPress}
               />
-              {['Z', 'X', 'C', 'V', 'B', 'N', 'M'].map((k) => (
+              {[
+                { l: 'Z', h: '*' },
+                { l: 'X', h: '"' },
+                { l: 'C', h: "'" },
+                { l: 'V', h: ':' },
+                { l: 'B', h: ';' },
+                { l: 'N', h: '!' },
+                { l: 'M', h: '?' },
+              ].map((item) => (
                 <Keycap
-                  key={k}
-                  label={isShiftActive !== isCapsActive ? k : k.toLowerCase()}
-                  code={k.toLowerCase()}
-                  height={44}
+                  key={item.l}
+                  label={isShiftActive !== isCapsActive ? item.l : item.l.toLowerCase()}
+                  hint={item.h}
+                  code={item.l.toLowerCase()}
+                  longPressCode={item.h}
+                  height={46}
+                  showPreviewBubble
                   onPress={handleKeyPress}
                 />
               ))}
               <Keycap
                 label="⌫"
                 code="backspace"
-                widthFactor={1.35}
-                height={44}
+                widthFactor={1.45}
+                height={46}
                 type="utility"
-                accentColor="#fca5a5"
+                repeatOnHold
                 onPress={handleKeyPress}
               />
             </View>
 
-            {/* Row 5: Modifiers, Spacebar & Enter */}
+            {/* Row 5: Gboard Bottom Row (?123, ',', Win/Super, Space, '.', Enter) */}
             <View style={styles.row}>
               <Keycap
-                label="Ctrl"
-                code="ctrl"
-                widthFactor={1.15}
-                height={43}
+                label="?123"
+                code="deck_symbols1"
+                widthFactor={1.45}
+                height={45}
+                shape="pill"
                 type="modifier"
-                hasLed
-                ledOn={isCtrlLatched}
-                isLatched={isCtrlLatched}
+                onPress={() => {
+                  hapticsService.light();
+                  setActiveDeck('symbols1');
+                }}
+              />
+              <Keycap
+                label=","
+                code=","
+                widthFactor={0.95}
+                height={45}
+                type="utility"
+                showPreviewBubble
                 onPress={handleKeyPress}
               />
               <Keycap
-                label="⊞ Win"
+                label="⊞"
                 code="cmd"
+                longPressCode="shortcut_win_d"
+                longPressLabel="Win+D"
                 widthFactor={1.05}
-                height={43}
-                type="modifier"
-                onPress={handleKeyPress}
-              />
-              <Keycap
-                label="Alt"
-                code="alt"
-                widthFactor={1.05}
-                height={43}
-                type="modifier"
-                hasLed
-                ledOn={isAltLatched}
-                isLatched={isAltLatched}
+                height={45}
+                shape="pill"
+                type="utility"
+                showPreviewBubble
                 onPress={handleKeyPress}
               />
               <Keycap
                 label="Space"
                 code="space"
-                widthFactor={3.6}
-                height={43}
+                widthFactor={3.75}
+                height={45}
                 type="spacebar"
                 onPress={handleKeyPress}
               />
               <Keycap
-                label="Enter ↵"
+                label="."
+                hint="?"
+                code="."
+                longPressCode="?"
+                widthFactor={0.95}
+                height={45}
+                type="utility"
+                showPreviewBubble
+                onPress={handleKeyPress}
+              />
+              <Keycap
+                label="↵"
                 code="enter"
-                widthFactor={2.0}
-                height={43}
+                widthFactor={1.5}
+                height={45}
+                shape="pill"
                 type="enter"
                 onPress={handleKeyPress}
               />
             </View>
-
-            {/* Row 6: Directional Arrows & Navigation Cluster */}
+          </>
+        ) : activeDeck === 'symbols1' ? (
+          <>
+            {/* Symbol Page 1 (?123) matching Gboard */}
             <View style={styles.row}>
-              <Keycap label="⇤ Home" code="home" widthFactor={1.1} height={38} type="utility" onPress={handleKeyPress} />
-              <Keycap label="End ⇥" code="end" widthFactor={1.1} height={38} type="utility" onPress={handleKeyPress} />
-              <Keycap label="◀" code="left" widthFactor={1.15} height={38} type="utility" onPress={handleKeyPress} />
-              <Keycap label="▲" code="up" widthFactor={1.15} height={38} type="utility" onPress={handleKeyPress} />
-              <Keycap label="▼" code="down" widthFactor={1.15} height={38} type="utility" onPress={handleKeyPress} />
-              <Keycap label="▶" code="right" widthFactor={1.15} height={38} type="utility" onPress={handleKeyPress} />
-              <Keycap label="⇞ PgUp" code="page_up" widthFactor={1.1} height={38} type="utility" onPress={handleKeyPress} />
-              <Keycap label="⇟ PgDn" code="page_down" widthFactor={1.1} height={38} type="utility" onPress={handleKeyPress} />
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((n) => (
+                <Keycap key={n} label={n} code={n} height={44} showPreviewBubble onPress={handleKeyPress} />
+              ))}
+            </View>
+            <View style={styles.row}>
+              {['@', '#', '$', '_', '&', '-', '+', '(', ')', '/'].map((s) => (
+                <Keycap key={s} label={s} code={s} height={46} showPreviewBubble onPress={handleKeyPress} />
+              ))}
+            </View>
+            <View style={styles.row}>
+              <Keycap
+                label="=\<"
+                code="deck_symbols2"
+                widthFactor={1.45}
+                height={46}
+                type="modifier"
+                onPress={() => {
+                  hapticsService.light();
+                  setActiveDeck('symbols2');
+                }}
+              />
+              {['*', '"', "'", ':', ';', '!', '?'].map((s) => (
+                <Keycap key={s} label={s} code={s} height={46} showPreviewBubble onPress={handleKeyPress} />
+              ))}
+              <Keycap
+                label="⌫"
+                code="backspace"
+                widthFactor={1.45}
+                height={46}
+                type="utility"
+                repeatOnHold
+                onPress={handleKeyPress}
+              />
+            </View>
+            <View style={styles.row}>
+              <Keycap
+                label="ABC"
+                code="deck_qwerty"
+                widthFactor={1.45}
+                height={45}
+                shape="pill"
+                type="modifier"
+                onPress={() => {
+                  hapticsService.light();
+                  setActiveDeck('qwerty');
+                }}
+              />
+              <Keycap label="," code="," widthFactor={0.95} height={45} type="utility" onPress={handleKeyPress} />
+              <Keycap label="⊞" code="cmd" widthFactor={1.05} height={45} shape="pill" type="utility" onPress={handleKeyPress} />
+              <Keycap label="Space" code="space" widthFactor={3.75} height={45} type="spacebar" onPress={handleKeyPress} />
+              <Keycap label="." code="." widthFactor={0.95} height={45} type="utility" onPress={handleKeyPress} />
+              <Keycap label="↵" code="enter" widthFactor={1.5} height={45} shape="pill" type="enter" onPress={handleKeyPress} />
+            </View>
+          </>
+        ) : activeDeck === 'symbols2' ? (
+          <>
+            {/* Symbol Page 2 (=\<) matching Gboard */}
+            <View style={styles.row}>
+              {['~', '`', '|', '^', '=', '{', '}', '\\', '[', ']'].map((s) => (
+                <Keycap key={s} label={s} code={s} height={44} showPreviewBubble onPress={handleKeyPress} />
+              ))}
+            </View>
+            <View style={styles.row}>
+              {['<', '>', '%', '£', '€', '¥', '¢', '°', '§', '•'].map((s) => (
+                <Keycap key={s} label={s} code={s} height={46} showPreviewBubble onPress={handleKeyPress} />
+              ))}
+            </View>
+            <View style={styles.row}>
+              <Keycap
+                label="?123"
+                code="deck_symbols1"
+                widthFactor={1.45}
+                height={46}
+                type="modifier"
+                onPress={() => {
+                  hapticsService.light();
+                  setActiveDeck('symbols1');
+                }}
+              />
+              {['÷', '×', '√', 'π', '©', '®', '™'].map((s) => (
+                <Keycap key={s} label={s} code={s} height={46} showPreviewBubble onPress={handleKeyPress} />
+              ))}
+              <Keycap
+                label="⌫"
+                code="backspace"
+                widthFactor={1.45}
+                height={46}
+                type="utility"
+                repeatOnHold
+                onPress={handleKeyPress}
+              />
+            </View>
+            <View style={styles.row}>
+              <Keycap
+                label="ABC"
+                code="deck_qwerty"
+                widthFactor={1.45}
+                height={45}
+                shape="pill"
+                type="modifier"
+                onPress={() => {
+                  hapticsService.light();
+                  setActiveDeck('qwerty');
+                }}
+              />
+              <Keycap label="," code="," widthFactor={0.95} height={45} type="utility" onPress={handleKeyPress} />
+              <Keycap label="⊞" code="cmd" widthFactor={1.05} height={45} shape="pill" type="utility" onPress={handleKeyPress} />
+              <Keycap label="Space" code="space" widthFactor={3.75} height={45} type="spacebar" onPress={handleKeyPress} />
+              <Keycap label="." code="." widthFactor={0.95} height={45} type="utility" onPress={handleKeyPress} />
+              <Keycap label="↵" code="enter" widthFactor={1.5} height={45} shape="pill" type="enter" onPress={handleKeyPress} />
             </View>
           </>
         ) : (
-          /* ================= Function Keys & Navigation Deck ================= */
+          /* ================= Function Keys & Navigation Deck (⊞ Fn) ================= */
           <>
             {/* Row 1: F1 - F6 */}
             <View style={styles.row}>
               {['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map((f) => (
-                <Keycap key={f} label={f.toUpperCase()} code={f} height={42} type="utility" onPress={handleKeyPress} />
+                <Keycap key={f} label={f.toUpperCase()} code={f} height={44} type="utility" onPress={handleKeyPress} />
               ))}
             </View>
 
             {/* Row 2: F7 - F12 */}
             <View style={styles.row}>
               {['f7', 'f8', 'f9', 'f10', 'f11', 'f12'].map((f) => (
-                <Keycap key={f} label={f.toUpperCase()} code={f} height={42} type="utility" onPress={handleKeyPress} />
+                <Keycap key={f} label={f.toUpperCase()} code={f} height={44} type="utility" onPress={handleKeyPress} />
               ))}
             </View>
 
             {/* Row 3: PC Document Control */}
             <View style={styles.row}>
-              <Keycap label="PrtSc" code="print_screen" height={40} type="utility" onPress={handleKeyPress} />
-              <Keycap label="Ins" code="insert" height={40} type="utility" onPress={handleKeyPress} />
-              <Keycap label="Home" code="home" height={40} type="utility" onPress={handleKeyPress} />
-              <Keycap label="End" code="end" height={40} type="utility" onPress={handleKeyPress} />
-              <Keycap label="PgUp" code="page_up" height={40} type="utility" onPress={handleKeyPress} />
-              <Keycap label="PgDn" code="page_down" height={40} type="utility" onPress={handleKeyPress} />
+              <Keycap label="PrtSc" code="print_screen" height={42} type="utility" onPress={handleKeyPress} />
+              <Keycap label="Ins" code="insert" height={42} type="utility" onPress={handleKeyPress} />
+              <Keycap label="Home" code="home" height={42} type="utility" onPress={handleKeyPress} />
+              <Keycap label="End" code="end" height={42} type="utility" onPress={handleKeyPress} />
+              <Keycap label="PgUp" code="page_up" height={42} type="utility" onPress={handleKeyPress} />
+              <Keycap label="PgDn" code="page_down" height={42} type="utility" onPress={handleKeyPress} />
             </View>
 
             {/* Row 4: Essential Windows Shortcuts */}
             <View style={styles.row}>
-              <Keycap label="Win+D" code="shortcut_win_d" height={40} type="utility" accentColor="#60a5fa" onPress={handleKeyPress} />
-              <Keycap label="Alt+Tab" code="shortcut_alt_tab" height={40} type="utility" accentColor="#60a5fa" onPress={handleKeyPress} />
-              <Keycap label="Ctrl+C" code="shortcut_copy" height={40} type="utility" onPress={handleKeyPress} />
-              <Keycap label="Ctrl+V" code="shortcut_paste" height={40} type="utility" onPress={handleKeyPress} />
-              <Keycap label="Ctrl+Z" code="shortcut_undo" height={40} type="utility" onPress={handleKeyPress} />
-              <Keycap label="Ctrl+A" code="shortcut_select_all" height={40} type="utility" onPress={handleKeyPress} />
+              <Keycap label="Win+D" code="shortcut_win_d" height={42} type="utility" accentColor={accent.primary} onPress={handleKeyPress} />
+              <Keycap label="Alt+Tab" code="shortcut_alt_tab" height={42} type="utility" accentColor={accent.primary} onPress={handleKeyPress} />
+              <Keycap label="Ctrl+C" code="shortcut_copy" height={42} type="utility" onPress={handleKeyPress} />
+              <Keycap label="Ctrl+V" code="shortcut_paste" height={42} type="utility" onPress={handleKeyPress} />
+              <Keycap label="Ctrl+Z" code="shortcut_undo" height={42} type="utility" onPress={handleKeyPress} />
+              <Keycap label="Ctrl+A" code="shortcut_select_all" height={42} type="utility" onPress={handleKeyPress} />
             </View>
 
-            {/* Row 5: Directional Inverted-T Cluster & Enter */}
+            {/* Row 5: Directional Navigation & Enter */}
             <View style={styles.row}>
               <Keycap
-                label="Ctrl"
-                code="ctrl"
-                widthFactor={1.15}
-                height={42}
+                label="ABC"
+                code="deck_qwerty"
+                widthFactor={1.3}
+                height={44}
+                shape="pill"
                 type="modifier"
-                hasLed
-                ledOn={isCtrlLatched}
-                isLatched={isCtrlLatched}
-                onPress={handleKeyPress}
+                onPress={() => {
+                  hapticsService.light();
+                  setActiveDeck('qwerty');
+                }}
               />
-              <Keycap
-                label="Alt"
-                code="alt"
-                widthFactor={1.15}
-                height={42}
-                type="modifier"
-                hasLed
-                ledOn={isAltLatched}
-                isLatched={isAltLatched}
-                onPress={handleKeyPress}
-              />
-              <Keycap label="◀" code="left" widthFactor={1.3} height={42} type="utility" onPress={handleKeyPress} />
-              <Keycap label="▲" code="up" widthFactor={1.3} height={42} type="utility" onPress={handleKeyPress} />
-              <Keycap label="▼" code="down" widthFactor={1.3} height={42} type="utility" onPress={handleKeyPress} />
-              <Keycap label="▶" code="right" widthFactor={1.3} height={42} type="utility" onPress={handleKeyPress} />
-              <Keycap label="Enter ↵" code="enter" widthFactor={1.8} height={42} type="enter" onPress={handleKeyPress} />
+              <Keycap label="◀" code="left" widthFactor={1.25} height={44} type="utility" onPress={handleKeyPress} />
+              <Keycap label="▲" code="up" widthFactor={1.25} height={44} type="utility" onPress={handleKeyPress} />
+              <Keycap label="▼" code="down" widthFactor={1.25} height={44} type="utility" onPress={handleKeyPress} />
+              <Keycap label="▶" code="right" widthFactor={1.25} height={44} type="utility" onPress={handleKeyPress} />
+              <Keycap label="↵" code="enter" widthFactor={1.6} height={44} shape="pill" type="enter" onPress={handleKeyPress} />
             </View>
           </>
         )}
@@ -846,51 +1074,40 @@ const styles = StyleSheet.create({
     color: '#94a3b8',
   },
 
-  // Middle Utility Ribbon
+  // Gboard-Style Top PC Toolbar Strip
   utilityRibbon: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 5,
-    paddingHorizontal: 2,
+    paddingHorizontal: 5,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 6,
   },
-  utilityLeftGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    maxWidth: 240,
-  },
-  utilityRightGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  utilityActionBtn: {
+  toolbarIconBtn: {
     paddingVertical: 7,
     paddingHorizontal: 10,
-    borderRadius: 7,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 9,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
-  utilityActionBtnActive: {
-    backgroundColor: 'rgba(59, 130, 246, 0.22)',
-    borderColor: '#3b82f6',
-  },
-  utilityActionBtnText: {
-    color: '#cbd5e1',
+  toolbarIconText: {
     fontSize: 11,
     fontWeight: '700',
   },
-  utilityActionBtnTextActive: {
-    color: '#60a5fa',
+  toolbarScroll: {
+    flex: 1,
   },
-  deckPillActive: {
-    backgroundColor: 'rgba(79, 140, 255, 0.25)',
-    borderColor: '#4f8cff',
+  toolbarScrollContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 2,
   },
-  deckPillTextActive: {
-    color: '#60a5fa',
+  toolbarKeyWrap: {
+    width: 48,
+    height: 32,
   },
 
   // Quick Text Drawer
@@ -925,27 +1142,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // Docked Keyboard Chassis
+  // Docked Gboard Keyboard Chassis
   keyboardChassis: {
     width: '100%',
-    backgroundColor: '#0e1017',
-    borderRadius: 12,
-    padding: 3,
+    borderRadius: 14,
+    paddingHorizontal: 3,
+    paddingVertical: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.6,
-    shadowRadius: 12,
   },
   row: {
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 1,
+    marginVertical: 3.5,
   },
-  spacerQuarter: {
-    flex: 0.25,
+  spacerHalf: {
+    flex: 0.5,
   },
 });

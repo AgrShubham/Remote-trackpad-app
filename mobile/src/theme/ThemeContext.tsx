@@ -32,7 +32,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return unsub;
   }, []);
 
-  const themeMode = settings.themeMode || 'dark';
+  const themeMode = settings.themeMode || 'system';
 
   const isDark =
     themeMode === 'system'

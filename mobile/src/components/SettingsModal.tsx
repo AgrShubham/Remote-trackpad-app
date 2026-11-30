@@ -18,7 +18,6 @@ import {
 } from '../services/SettingsService';
 import { hapticsService } from '../services/HapticsService';
 import { socketService } from '../services/SocketService';
-import { authService, UserProfile } from '../services/AuthService';
 import { userStorageService } from '../services/UserStorageService';
 import { useTheme } from '../theme/ThemeContext';
 import { DarkTokens } from '../theme/cyberTokens';
@@ -26,29 +25,22 @@ import { DarkTokens } from '../theme/cyberTokens';
 interface SettingsModalProps {
   visible: boolean;
   onClose: () => void;
-  onOpenLogin?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   visible,
   onClose,
-  onOpenLogin,
 }) => {
   const { isDark, tokens } = useTheme();
   const styles = useMemo(() => createStyles(tokens, isDark), [tokens, isDark]);
   const [settings, setSettings] = useState<AppSettings>(settingsService.getSettings());
   const [resetConfirm, setResetConfirm] = useState(false);
-  const [user, setUser] = useState<UserProfile | null>(authService.getCurrentUser());
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(userStorageService.getLastSyncedTime());
 
   useEffect(() => {
     const unsubSettings = settingsService.subscribe((newSettings) => {
       setSettings(newSettings);
-    });
-
-    const unsubAuth = authService.subscribe((newUser) => {
-      setUser(newUser);
     });
 
     const unsubSync = userStorageService.subscribe((time, syncing) => {
@@ -58,7 +50,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
     return () => {
       unsubSettings();
-      unsubAuth();
       unsubSync();
     };
   }, []);
@@ -120,94 +111,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </View>
 
           <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-            {/* Section 0: Account & Cloud Backup */}
+            {/* Section 0: Local Device Storage */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>☁️ ACCOUNT & PREFERENCE BACKUP</Text>
+              <Text style={styles.sectionTitle}>💾 LOCAL DEVICE STORAGE</Text>
 
               <View style={styles.card}>
-                {user && !user.isGuest ? (
-                  <View style={styles.accountBox}>
-                    <View style={styles.profileRow}>
-                      <View style={[styles.avatarCircle, { backgroundColor: currentAccent.bgSoft, borderColor: currentAccent.primary }]}>
-                        <Text style={[styles.avatarInitial, { color: currentAccent.primary }]}>
-                          {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'G'}
-                        </Text>
-                      </View>
-                      <View style={styles.profileTextCol}>
-                        <Text style={styles.profileName}>{user.displayName}</Text>
-                        <Text style={styles.profileEmail}>{user.email}</Text>
-                        <View style={styles.syncStatusRow}>
-                          <Text style={styles.syncStatusText}>
-                            {isSyncing
-                              ? '🔄 Syncing preferences to cloud...'
-                              : lastSyncedAt
-                              ? `✔ Cloud Synced (${new Date(lastSyncedAt).toLocaleTimeString()})`
-                              : '✔ Cloud Backup Active'}
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-
-                    <View style={styles.accountActionsRow}>
-                      <TouchableOpacity
-                        style={[styles.accountBtn, { borderColor: currentAccent.border }]}
-                        onPress={() => {
-                          hapticsService.light();
-                          userStorageService.syncToCloud();
-                        }}
-                        disabled={isSyncing}
-                        activeOpacity={0.8}
-                      >
-                        {isSyncing ? (
-                          <ActivityIndicator size="small" color="#93c5fd" />
-                        ) : (
-                          <Text style={[styles.accountBtnText, { color: currentAccent.primary }]}>
-                            Sync Now
-                          </Text>
-                        )}
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.logoutBtn}
-                        onPress={() => {
-                          hapticsService.light();
-                          authService.logout();
-                        }}
-                        activeOpacity={0.8}
-                      >
-                        <Text style={styles.logoutBtnText}>Sign Out</Text>
-                      </TouchableOpacity>
+                <View style={styles.guestBox}>
+                  <View style={styles.guestInfoRow}>
+                    <Text style={styles.guestIcon}>📱</Text>
+                    <View style={styles.guestTextCol}>
+                      <Text style={styles.guestTitle}>On-Device Storage Active</Text>
+                      <Text style={styles.guestDesc}>
+                        {isSyncing
+                          ? 'Saving local preferences snapshot...'
+                          : lastSyncedAt
+                          ? `Sensitivities, theme & gamepad layouts saved locally (${new Date(lastSyncedAt).toLocaleTimeString()}).`
+                          : 'All sensitivities, themes & custom gamepad layouts are stored locally on this phone.'}
+                      </Text>
                     </View>
                   </View>
-                ) : (
-                  <View style={styles.guestBox}>
-                    <View style={styles.guestInfoRow}>
-                      <Text style={styles.guestIcon}>👤</Text>
-                      <View style={styles.guestTextCol}>
-                        <Text style={styles.guestTitle}>Guest Mode (Offline Storage)</Text>
-                        <Text style={styles.guestDesc}>
-                          Sensitivities & custom gamepad layouts are saved only on this phone.
-                        </Text>
-                      </View>
-                    </View>
 
-                    <TouchableOpacity
-                      style={[styles.signInGoogleBtn, { backgroundColor: currentAccent.primary }]}
-                      onPress={async () => {
-                        hapticsService.light();
-                        if (onOpenLogin) {
-                          onClose();
-                          onOpenLogin();
-                        } else {
-                          await authService.loginWithGoogle();
-                        }
-                      }}
-                      activeOpacity={0.85}
-                    >
-                      <Text style={styles.signInGoogleBtnText}>Sign In with Google for Cloud Backup</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
+                  <TouchableOpacity
+                    style={[styles.signInGoogleBtn, { backgroundColor: currentAccent.primary }]}
+                    onPress={() => {
+                      hapticsService.light();
+                      userStorageService.syncToCloud();
+                    }}
+                    disabled={isSyncing}
+                    activeOpacity={0.85}
+                  >
+                    {isSyncing ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <Text style={styles.signInGoogleBtnText}>Save Local Backup Snapshot</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
 

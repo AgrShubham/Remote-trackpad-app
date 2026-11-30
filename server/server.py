@@ -6,16 +6,18 @@ import socket
 import threading
 import json
 import time
+import webbrowser
 
 try:
     import qrcode
 except ImportError:
     qrcode = None
 
-from flask import Flask, render_template
+from flask import Flask, render_template, Response
 from flask_socketio import SocketIO
 from pynput.mouse import Controller as MouseController, Button
 from pynput.keyboard import Controller as KeyboardController, Key
+from media_hub import MediaHub
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Explicitly tell Flask where templates and static files are
@@ -119,6 +121,44 @@ def log_event(level: str, msg: str):
 def index():
     return render_template("index.html")
 
+
+media_hub = MediaHub(media_port=5003)
+
+
+@app.route("/mirror")
+def mirror_viewer():
+    return render_template(
+        "stream_viewer.html",
+        mode="mirror",
+        title="Screen Mirroring",
+        media_port=media_hub.media_port,
+    )
+
+
+@app.route("/webcam")
+def webcam_viewer():
+    return render_template(
+        "stream_viewer.html",
+        mode="webcam",
+        title="HD Phone Webcam",
+        media_port=media_hub.media_port,
+    )
+
+
+@app.route("/stream/<channel_name>.mjpg")
+def mjpeg_stream(channel_name):
+    if channel_name not in ("mirror", "webcam"):
+        return Response("Not found", status=404)
+    return Response(
+        media_hub.mjpeg_generator(channel_name),
+        mimetype="multipart/x-mixed-replace; boundary=frame",
+    )
+
+
+@app.route("/api/media/status", methods=["GET"])
+def api_media_status():
+    return jsonify(media_hub.get_status())
+
 @app.route("/api/status", methods=["GET"])
 def api_status():
     global packet_stats
@@ -156,6 +196,7 @@ def api_status():
         "logs": list(recent_logs),
         "platform": os.sys.platform if hasattr(os, "sys") else __import__("sys").platform,
         "macos_accessibility": check_macos_accessibility(),
+        "media": media_hub.get_status(),
     })
 
 @app.route("/api/pause", methods=["POST"])
@@ -949,6 +990,26 @@ def handle_xinput_release_all():
     release_all_xinput()
 
 
+@socketio.on("get_media_status")
+def handle_get_media_status():
+    socketio.emit("media_status", media_hub.get_status())
+
+
+@socketio.on("open_pc_url")
+def handle_open_pc_url(data=None):
+    path = "/"
+    if isinstance(data, dict):
+        req_path = str(data.get("path", "/"))
+        if req_path in ("/", "/mirror", "/webcam"):
+            path = req_path
+    url = f"http://127.0.0.1:5000{path}"
+    try:
+        webbrowser.open(url)
+        log_event("SYSTEM", f"Opened {url} on PC browser")
+    except Exception as exc:
+        log_event("WARN", f"Could not open {url}: {exc}")
+
+
 
 def get_all_lan_ips():
     """
@@ -1118,7 +1179,14 @@ def start_server_worker(port=5000, udp_beacon_port=5001, udp_input_port=5002):
     )
     udp_thread.start()
 
-    # 3. Start Gevent WebSocket / HTTP Server
+    # 3. Start Binary Media WebSocket Server (Screen Mirror + HD Webcam) on port 5003
+    media_thread = threading.Thread(
+        target=media_hub.start_ws_server,
+        daemon=True,
+    )
+    media_thread.start()
+
+    # 4. Start Gevent WebSocket / HTTP Server
     socketio.run(app, host="0.0.0.0", port=port, debug=False, allow_unsafe_werkzeug=True)
 
 
