@@ -427,17 +427,24 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: (e) => {
+        const pageX = e.nativeEvent?.pageX;
+        if (typeof pageX !== 'number') return;
         if (resizeTrackViewRef.current) {
           resizeTrackViewRef.current.measureInWindow((wx, _wy, ww) => {
             if (ww > 0) resizeTrackRef.current = { x: wx, width: ww };
-            updateResizeFromPageX(e.nativeEvent.pageX);
+            updateResizeFromPageX(pageX);
           });
         } else {
-          updateResizeFromPageX(e.nativeEvent.pageX);
+          updateResizeFromPageX(pageX);
         }
         hapticsService.light();
       },
-      onPanResponderMove: (e) => updateResizeFromPageX(e.nativeEvent.pageX),
+      onPanResponderMove: (e) => {
+        const pageX = e.nativeEvent?.pageX;
+        if (typeof pageX === 'number') {
+          updateResizeFromPageX(pageX);
+        }
+      },
     })
   ).current;
 
