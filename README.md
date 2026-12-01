@@ -162,12 +162,12 @@
 No Python, Node.js, or complex runtime dependencies required:
 
 1. **Download Host Server (Windows or Android TV)**:
-   - **Windows PC**: Grab **[RemoteMouseServer.exe](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/RemoteMouseServer.exe)**. Double-click to launch in your Windows System Tray.
-   - **Android TV**: Grab **[android-tv-server.apk](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/android-tv-server.apk)** or visit the **[Official Downloads Page](https://remotemousewebsite.vercel.app/#downloads)**.
+   - **Windows PC**: Grab **[RemoteMouseServer.exe](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v2.0.0/RemoteMouseServer.exe)**. Double-click to launch in your Windows System Tray.
+   - **Android TV**: Grab **[android-tv-server.apk](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v2.0.0/android-tv-server.apk)** or visit the **[Official Downloads Page](https://remotemousewebsite.vercel.app/#downloads)**.
    - *(Optional)* Check **"Start Remote Mouse Server on Windows Boot"** for background readiness.
 
 2. **Download Android Mobile App**:
-   - Download **[app-release.apk](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/app-release.apk)** directly onto your phone.
+   - Download **[app-release.apk](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v2.0.0/app-release.apk)** directly onto your phone.
    - Tap **Install** and open the app.
 
 3. **Auto-Pair & Control**:
@@ -314,6 +314,7 @@ sequenceDiagram
 | **5000** | TCP (WebSocket / HTTP) | Stateful keyboard keystrokes, mouse clicks, media commands, and Web Trackpad fallback |
 | **5001** | UDP (Broadcast) | Automatic Wi-Fi network host discovery beacon |
 | **5002** | UDP (Unicast Datagram) | High-speed mouse motion & thumbstick packet streaming (<1ms latency) |
+| **5003** | HTTP / WebSocket (Show on PC) | Encrypted local Wi-Fi screen mirroring (`540p`/`720p`/`1080p`) & HD phone webcam stream |
 | **8080** | HTTP (Static Server) | Local network APK & Windows binary distribution server |
 
 ---
