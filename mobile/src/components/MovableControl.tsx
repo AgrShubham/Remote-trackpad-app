@@ -131,16 +131,16 @@ export const MovableControl: React.FC<MovableControlProps> = ({
           ],
         },
         editMode && {
-          borderWidth: isSelected ? 2 : 1.5,
+          borderWidth: isSelected ? 2 : 1.25,
           borderStyle: isSelected ? 'solid' : 'dashed',
-          borderColor: isDragging ? '#ffffff' : accentColor,
+          borderColor: isDragging || isSelected ? accentColor : 'rgba(161, 161, 170, 0.55)',
           borderRadius: 14,
           padding: 2,
           backgroundColor: isDragging
-            ? 'rgba(59, 130, 246, 0.22)'
+            ? 'rgba(255, 255, 255, 0.14)'
             : isSelected
-            ? 'rgba(59, 130, 246, 0.14)'
-            : 'rgba(255, 255, 255, 0.03)',
+            ? 'rgba(255, 255, 255, 0.09)'
+            : 'rgba(255, 255, 255, 0.02)',
         },
       ]}
     >

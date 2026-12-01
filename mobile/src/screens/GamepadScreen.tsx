@@ -113,6 +113,11 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
   const [editMode, setEditMode] = useState(false);
   const editModeRef = useRef(false);
   editModeRef.current = editMode;
+  const [selectedControlId, setSelectedControlId] = useState<string | null>(null);
+  const selectedControlIdRef = useRef<string | null>(null);
+  selectedControlIdRef.current = selectedControlId;
+  const resizeTrackRef = useRef<{ x: number; width: number }>({ x: 0, width: 160 });
+  const resizeTrackViewRef = useRef<View | null>(null);
 
   const [stageSize, setStageSize] = useState<{ width: number; height: number }>(() => {
     const win = Dimensions.get('window');
@@ -368,6 +373,7 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
         merged[id] = {
           x: Math.max(0, Math.min(stageSize.width - 40, source[id].x)),
           y: Math.max(0, Math.min(stageSize.height - 40, source[id].y)),
+          scale: source[id].scale ?? 1,
         };
       }
     });
@@ -378,16 +384,62 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
     socketService.gamepadReleaseAll();
     setActiveIds({});
     setDraftLayout({ ...activeLayout });
+    setSelectedControlId(null);
     setEditMode(true);
     hapticsService.medium();
   };
 
   const handleControlPositionChange = (id: string, nextX: number, nextY: number) => {
-    setDraftLayout((prev) => ({
-      ...(prev || activeLayout),
-      [id]: { x: nextX, y: nextY },
-    }));
+    setDraftLayout((prev) => {
+      const base = prev || activeLayout;
+      const existing = base[id] || { x: nextX, y: nextY, scale: 1 };
+      return {
+        ...base,
+        [id]: { ...existing, x: nextX, y: nextY },
+      };
+    });
   };
+
+  const handleControlScaleChange = (id: string, rawScale: number) => {
+    const clamped = Math.round(Math.max(0.65, Math.min(1.5, rawScale)) * 20) / 20;
+    setDraftLayout((prev) => {
+      const base = prev || activeLayout;
+      const existing = base[id] || { x: 16, y: 16 };
+      return {
+        ...base,
+        [id]: { ...existing, scale: clamped },
+      };
+    });
+  };
+
+  const updateResizeFromPageX = (pageX: number) => {
+    const cid = selectedControlIdRef.current;
+    if (!cid) return;
+    const { x, width } = resizeTrackRef.current;
+    if (width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (pageX - x) / width));
+    const nextScale = 0.65 + ratio * (1.5 - 0.65);
+    handleControlScaleChange(cid, nextScale);
+  };
+
+  const resizeSliderPanResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (e) => {
+        if (resizeTrackViewRef.current) {
+          resizeTrackViewRef.current.measureInWindow((wx, _wy, ww) => {
+            if (ww > 0) resizeTrackRef.current = { x: wx, width: ww };
+            updateResizeFromPageX(e.nativeEvent.pageX);
+          });
+        } else {
+          updateResizeFromPageX(e.nativeEvent.pageX);
+        }
+        hapticsService.light();
+      },
+      onPanResponderMove: (e) => updateResizeFromPageX(e.nativeEvent.pageX),
+    })
+  ).current;
 
   const saveEditLayout = async () => {
     const toSave = draftLayout || activeLayout;
@@ -397,6 +449,7 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
     };
     setSavedLayouts(updated);
     setDraftLayout(null);
+    setSelectedControlId(null);
     setEditMode(false);
     hapticsService.medium();
     try {
@@ -406,6 +459,7 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
 
   const resetCurrentLayout = async () => {
     setDraftLayout({ ...defaultLayout });
+    setSelectedControlId(null);
     const updated = { ...savedLayouts };
     delete updated[layoutKey];
     setSavedLayouts(updated);
@@ -704,17 +758,20 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
 
   // Helper to wrap any control in MovableControl
   const wrapMovable = (id: string, node: React.ReactNode) => {
-    const pos: ControlPos = activeLayout[id] || { x: 16, y: 16 };
+    const pos: ControlPos = activeLayout[id] || { x: 16, y: 16, scale: 1 };
     return (
       <MovableControl
         key={`${layoutKey}_${id}`}
         id={id}
         editMode={editMode}
+        isSelected={selectedControlId === id}
         x={pos.x}
         y={pos.y}
+        scale={pos.scale ?? 1}
         stageWidth={stageSize.width}
         stageHeight={stageSize.height}
-        accentColor={accent.primary}
+        accentColor={isDark ? '#ffffff' : '#18181b'}
+        onSelect={(cid) => setSelectedControlId(cid)}
         onPositionChange={handleControlPositionChange}
       >
         {node}
@@ -1552,9 +1609,11 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
 
       {/* Top Bar (Normal Mode vs Edit Layout Mode) */}
       {editMode ? (
-        <View style={[styles.editBanner, { backgroundColor: palette.pillBg, borderColor: accent.primary }]}>
+        <View style={[styles.editBanner, { backgroundColor: palette.modalBg, borderColor: palette.padBorder }]}>
           <Text style={[styles.editBannerText, { color: palette.padText }]} numberOfLines={1}>
-            ✎ Drag any button to reposition
+            {selectedControlId
+              ? `Editing ${selectedControlId} · Drag to move, use bar below to resize`
+              : 'Tap any control to resize, or drag to reposition'}
           </Text>
           <View style={styles.topBarRight}>
             <TouchableOpacity
@@ -1562,14 +1621,20 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
               onPress={resetCurrentLayout}
               activeOpacity={0.8}
             >
-              <Text style={[styles.topPillText, { color: palette.padText }]}>↺ Reset</Text>
+              <Text style={[styles.topPillText, { color: palette.padText }]}>Reset</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.topPill, { backgroundColor: accent.primary, borderColor: accent.primary }]}
+              style={[
+                styles.topPill,
+                {
+                  backgroundColor: isDark ? '#ffffff' : '#18181b',
+                  borderColor: isDark ? '#ffffff' : '#18181b',
+                },
+              ]}
               onPress={saveEditLayout}
               activeOpacity={0.85}
             >
-              <Text style={[styles.topPillText, { color: '#ffffff' }]}>✓ Save</Text>
+              <Text style={[styles.topPillText, { color: isDark ? '#111114' : '#ffffff' }]}>Save</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1632,6 +1697,89 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
         {renderControls()}
       </View>
 
+      {/* Bottom Resize Bar (Shown in Edit Mode when a control is selected) */}
+      {editMode && (
+        <View
+          style={[
+            styles.resizeBar,
+            { backgroundColor: palette.modalBg, borderColor: palette.padBorder },
+          ]}
+        >
+          {selectedControlId ? (
+            (() => {
+              const curScale = activeLayout[selectedControlId]?.scale ?? 1;
+              const pct = Math.round(curScale * 100);
+              const ratio = Math.max(0, Math.min(1, (curScale - 0.65) / (1.5 - 0.65)));
+              const strongInk = isDark ? '#ffffff' : '#18181b';
+              return (
+                <>
+                  <View style={styles.resizeIdBadge}>
+                    <Text style={[styles.resizeIdText, { color: palette.padText }]} numberOfLines={1}>
+                      {selectedControlId}
+                    </Text>
+                    <Text style={[styles.resizePctText, { color: palette.mutedText }]}>{pct}%</Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.resizeStepBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                    onPress={() => {
+                      hapticsService.light();
+                      handleControlScaleChange(selectedControlId, curScale - 0.05);
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.resizeStepText, { color: palette.padText }]}>−</Text>
+                  </TouchableOpacity>
+
+                  <View
+                    ref={resizeTrackViewRef}
+                    style={[styles.resizeSliderTrack, { backgroundColor: palette.tileBg }]}
+                    onLayout={(e) => {
+                      const w = e.nativeEvent.layout.width;
+                      if (w > 0) resizeTrackRef.current = { ...resizeTrackRef.current, width: w };
+                    }}
+                    {...resizeSliderPanResponder.panHandlers}
+                  >
+                    <View
+                      style={[
+                        styles.resizeSliderFill,
+                        { width: `${Math.round(ratio * 100)}%`, backgroundColor: strongInk },
+                      ]}
+                    />
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.resizeStepBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                    onPress={() => {
+                      hapticsService.light();
+                      handleControlScaleChange(selectedControlId, curScale + 0.05);
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.resizeStepText, { color: palette.padText }]}>+</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.resizeResetBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                    onPress={() => {
+                      hapticsService.light();
+                      handleControlScaleChange(selectedControlId, 1);
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.resizeResetText, { color: palette.padText }]}>100%</Text>
+                  </TouchableOpacity>
+                </>
+              );
+            })()
+          ) : (
+            <Text style={[styles.resizeHintText, { color: palette.mutedText }]}>
+              Tap any button or stick above to resize it
+            </Text>
+          )}
+        </View>
+      )}
+
       {/* ================= DASHBOARD PRESET MODAL ================= */}
       <Modal
         visible={isDashboardOpen}
@@ -1645,40 +1793,57 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
           onPress={() => setIsDashboardOpen(false)}
         >
           <TouchableOpacity
-            style={[styles.dashboardCard, { backgroundColor: palette.modalBg, borderColor: palette.padBorder }]}
+            style={[
+              styles.dashboardCard,
+              {
+                backgroundColor: isDark ? '#121215' : '#ffffff',
+                borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(24,24,27,0.12)',
+              },
+            ]}
             activeOpacity={1}
             onPress={(e) => e.stopPropagation()}
           >
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: palette.padText }]}>Gamepad Settings</Text>
-              <TouchableOpacity onPress={() => setIsDashboardOpen(false)}>
-                <Text style={[styles.modalClose, { color: palette.mutedText }]}>✕</Text>
+              <View>
+                <Text style={[styles.modalTitle, { color: palette.padText }]}>Gamepad Settings</Text>
+                <Text style={[styles.modalSubtitle, { color: palette.mutedText }]}>
+                  Layout, tuning &amp; controller preferences
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={[styles.modalCloseBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                onPress={() => setIsDashboardOpen(false)}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.modalClose, { color: palette.padText }]}>✕</Text>
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ maxHeight: isLandscape ? 230 : 420 }} showsVerticalScrollIndicator={false}>
-              <Text style={[styles.sectionLabel, { color: palette.mutedText }]}>Built-In Layouts</Text>
+            <ScrollView style={{ maxHeight: isLandscape ? 235 : 440 }} showsVerticalScrollIndicator={false}>
+              <Text style={[styles.sectionLabel, { color: palette.mutedText }]}>LAYOUT PRESET</Text>
               <View style={styles.builtInGrid}>
                 {BUILTIN_PRESETS.map((item) => {
                   const selected = preset === item.id;
+                  const activeBg = isDark ? '#ffffff' : '#18181b';
+                  const activeFg = isDark ? '#111114' : '#ffffff';
                   return (
                     <TouchableOpacity
                       key={item.id}
                       style={[
                         styles.builtInTile,
                         {
-                          backgroundColor: palette.tileBg,
-                          borderColor: selected ? accent.primary : palette.padBorder,
+                          backgroundColor: selected ? activeBg : palette.tileBg,
+                          borderColor: selected ? activeBg : palette.padBorder,
                         },
                       ]}
                       onPress={() => selectPreset(item.id)}
                       activeOpacity={0.8}
                     >
-                      {renderPresetIcon(item.id, selected ? accent.primary : palette.padText)}
+                      {renderPresetIcon(item.id, selected ? activeFg : palette.padText)}
                       <Text
                         style={[
                           styles.builtInTitle,
-                          { color: selected ? accent.primary : palette.padText },
+                          { color: selected ? activeFg : palette.padText },
                         ]}
                       >
                         {item.title}
@@ -1688,39 +1853,54 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
                 })}
               </View>
 
-              <Text style={[styles.sectionLabel, { color: palette.mutedText, marginTop: 14 }]}>
-                Controls &amp; Display
+              <Text style={[styles.sectionLabel, { color: palette.mutedText, marginTop: 16 }]}>
+                CUSTOMIZE
               </Text>
-              <View style={styles.quickActionRow}>
+              <View style={styles.settingsGroup}>
                 <TouchableOpacity
-                  style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                  style={[styles.settingsRowBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
                   onPress={() => {
                     setIsDashboardOpen(false);
                     enterEditMode();
                   }}
+                  activeOpacity={0.78}
                 >
-                  <Text style={[styles.quickActionText, { color: accent.primary }]}>✎ Move &amp; Resize</Text>
+                  <Text style={[styles.settingsRowLabel, { color: palette.padText }]}>Move &amp; Resize Buttons</Text>
+                  <Text style={[styles.settingsRowMeta, { color: palette.mutedText }]}>Edit Layout ›</Text>
                 </TouchableOpacity>
+
                 <TouchableOpacity
-                  style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                  style={[styles.settingsRowBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
                   onPress={() => {
                     setIsDashboardOpen(false);
                     setIsTuningOpen(true);
                   }}
+                  activeOpacity={0.78}
                 >
-                  <Text style={[styles.quickActionText, { color: palette.padText }]}>⚙ Stick &amp; Aim Tuning</Text>
+                  <Text style={[styles.settingsRowLabel, { color: palette.padText }]}>Stick &amp; Aim Tuning</Text>
+                  <Text style={[styles.settingsRowMeta, { color: palette.mutedText }]}>Deadzone · Speed ›</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.settingsRowBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                  onPress={() => {
+                    setIsDashboardOpen(false);
+                    setProfileStatusMsg(null);
+                    setIsProfileModalOpen(true);
+                  }}
+                  activeOpacity={0.78}
+                >
+                  <Text style={[styles.settingsRowLabel, { color: palette.padText }]}>Saved Layout Profiles</Text>
+                  <Text style={[styles.settingsRowMeta, { color: palette.mutedText }]}>{customProfiles.length} Saved ›</Text>
                 </TouchableOpacity>
               </View>
 
-              <View style={[styles.quickActionRow, { marginTop: 8 }]}>
+              <Text style={[styles.sectionLabel, { color: palette.mutedText, marginTop: 16 }]}>
+                INPUT &amp; DISPLAY
+              </Text>
+              <View style={styles.settingsGroup}>
                 <TouchableOpacity
-                  style={[
-                    styles.quickActionBtn,
-                    {
-                      backgroundColor: xinputMode ? accent.primary : palette.tileBg,
-                      borderColor: xinputMode ? accent.primary : palette.padBorder,
-                    },
-                  ]}
+                  style={[styles.settingsRowBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
                   onPress={() => {
                     const next = !xinputMode;
                     socketService.gamepadReleaseAll();
@@ -1729,66 +1909,86 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
                     AsyncStorage.setItem(GAMEPAD_XINPUT_MODE_KEY, String(next)).catch(() => {});
                     hapticsService.medium();
                   }}
+                  activeOpacity={0.78}
                 >
-                  <Text style={[styles.quickActionText, { color: xinputMode ? '#fff' : palette.padText }]}>
-                    Input: {xinputMode ? 'Xbox 360 (XInput)' : 'Keyboard / Mouse'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={[styles.quickActionRow, { marginTop: 8 }]}>
-                <TouchableOpacity
-                  style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
-                  onPress={toggleOrientation}
-                >
-                  <Text style={[styles.quickActionText, { color: palette.padText }]}>
-                    {isLandscape ? '📱 Portrait' : '🔄 Landscape'}
-                  </Text>
-                </TouchableOpacity>
-                {onToggleFullscreen && (
-                  <TouchableOpacity
-                    style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
-                    onPress={onToggleFullscreen}
+                  <Text style={[styles.settingsRowLabel, { color: palette.padText }]}>Controller Protocol</Text>
+                  <View
+                    style={[
+                      styles.settingsStatusPill,
+                      {
+                        backgroundColor: xinputMode
+                          ? isDark ? '#ffffff' : '#18181b'
+                          : palette.modalBg,
+                        borderColor: palette.padBorder,
+                      },
+                    ]}
                   >
-                    <Text style={[styles.quickActionText, { color: palette.padText }]}>
-                      {isFullscreen ? '✕ Exit Fullscreen' : '⛶ Fullscreen'}
+                    <Text
+                      style={[
+                        styles.settingsStatusText,
+                        {
+                          color: xinputMode
+                            ? isDark ? '#111114' : '#ffffff'
+                            : palette.padText,
+                        },
+                      ]}
+                    >
+                      {xinputMode ? 'XInput (Xbox 360)' : 'Keyboard / Mouse'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <View style={styles.settingsGridRow}>
+                  <TouchableOpacity
+                    style={[styles.settingsGridBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                    onPress={toggleOrientation}
+                    activeOpacity={0.78}
+                  >
+                    <Text style={[styles.settingsGridLabel, { color: palette.mutedText }]}>ORIENTATION</Text>
+                    <Text style={[styles.settingsGridValue, { color: palette.padText }]}>
+                      {isLandscape ? 'Landscape' : 'Portrait'}
                     </Text>
                   </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
-                  onPress={() => {
-                    const next = ((labelMode + 1) % 3) as 0 | 1 | 2;
-                    setLabelMode(next);
-                    hapticsService.light();
-                  }}
-                >
-                  <Text style={[styles.quickActionText, { color: palette.padText }]}>
-                    {labelMode === 0 ? 'Buttons' : labelMode === 1 ? 'Actions' : 'Keys'}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.quickActionBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
-                  onPress={() => {
-                    setIsDashboardOpen(false);
-                    setProfileStatusMsg(null);
-                    setIsProfileModalOpen(true);
-                  }}
-                >
-                  <Text style={[styles.quickActionText, { color: palette.padText }]}>
-                    📁 Profiles ({customProfiles.length})
-                  </Text>
-                </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.settingsGridBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                    onPress={() => {
+                      const next = ((labelMode + 1) % 3) as 0 | 1 | 2;
+                      setLabelMode(next);
+                      hapticsService.light();
+                    }}
+                    activeOpacity={0.78}
+                  >
+                    <Text style={[styles.settingsGridLabel, { color: palette.mutedText }]}>LABELS</Text>
+                    <Text style={[styles.settingsGridValue, { color: palette.padText }]}>
+                      {labelMode === 0 ? 'Buttons' : labelMode === 1 ? 'Actions' : 'Keys'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  {onToggleFullscreen && (
+                    <TouchableOpacity
+                      style={[styles.settingsGridBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                      onPress={onToggleFullscreen}
+                      activeOpacity={0.78}
+                    >
+                      <Text style={[styles.settingsGridLabel, { color: palette.mutedText }]}>FULLSCREEN</Text>
+                      <Text style={[styles.settingsGridValue, { color: palette.padText }]}>
+                        {isFullscreen ? 'On' : 'Off'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
 
               {onBackToDashboard && (
                 <TouchableOpacity
                   style={[
-                    styles.quickActionBtn,
+                    styles.settingsRowBtn,
                     {
-                      marginTop: 10,
-                      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.14)' : 'rgba(239, 68, 68, 0.08)',
-                      borderColor: 'rgba(239, 68, 68, 0.35)',
+                      marginTop: 14,
+                      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : 'rgba(239, 68, 68, 0.08)',
+                      borderColor: 'rgba(239, 68, 68, 0.30)',
+                      justifyContent: 'center',
                     },
                   ]}
                   onPress={() => {
@@ -1796,13 +1996,14 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
                     hapticsService.light();
                     onBackToDashboard();
                   }}
+                  activeOpacity={0.78}
                 >
-                  <Text style={[styles.quickActionText, { color: '#ef4444' }]}>← Back to Dashboard</Text>
+                  <Text style={[styles.settingsRowLabel, { color: '#ef4444' }]}>Back to Control Hub</Text>
                 </TouchableOpacity>
               )}
 
               <Text style={[styles.tipText, { color: palette.mutedText }]}>
-                Tip: Long-press any Xbox button (A/B/X/Y, LB/RB, LT/RT, LS/RS) during gameplay to rebind its PC key.
+                Long-press any button (A/B/X/Y, LB/RB, LT/RT, LS/RS) during play to rebind its PC key.
               </Text>
             </ScrollView>
           </TouchableOpacity>
@@ -2256,23 +2457,26 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
+    elevation: 3,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.22,
     shadowRadius: 4,
   },
   matteLabel: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   smallLabel: {
     fontSize: 11.5,
-    fontWeight: '800',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   microLabel: {
     fontSize: 9.5,
-    fontWeight: '800',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   arrowSteerLabel: {
     fontSize: 22,
@@ -2315,55 +2519,185 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: 'rgba(0, 0, 0, 0.68)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   dashboardCard: {
     width: '100%',
-    maxWidth: 420,
-    borderRadius: 20,
+    maxWidth: 430,
+    borderRadius: 22,
     borderWidth: 1,
-    padding: 18,
+    padding: 20,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   modalTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  modalSubtitle: {
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  modalCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalClose: {
-    fontSize: 18,
+    fontSize: 14,
     fontWeight: '700',
-    paddingHorizontal: 6,
   },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: '700',
+    letterSpacing: 0.9,
     marginBottom: 8,
   },
   builtInGrid: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   builtInTile: {
     flex: 1,
-    aspectRatio: 1,
+    height: 76,
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 6,
     padding: 6,
   },
   builtInTitle: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  settingsGroup: {
+    gap: 8,
+  },
+  settingsRowBtn: {
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  settingsRowLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  settingsRowMeta: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  settingsStatusPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  settingsStatusText: {
     fontSize: 11,
     fontWeight: '700',
+  },
+  settingsGridRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  settingsGridBtn: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  settingsGridLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  settingsGridValue: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  resizeBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 4,
+    zIndex: 30,
+  },
+  resizeIdBadge: {
+    minWidth: 68,
+  },
+  resizeIdText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  resizePctText: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  resizeStepBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resizeStepText: {
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  resizeSliderTrack: {
+    flex: 1,
+    height: 10,
+    borderRadius: 5,
+    overflow: 'hidden',
+  },
+  resizeSliderFill: {
+    height: '100%',
+    borderRadius: 5,
+  },
+  resizeResetBtn: {
+    paddingHorizontal: 10,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resizeResetText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  resizeHintText: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '600',
+    paddingVertical: 4,
   },
   quickActionRow: {
     flexDirection: 'row',
