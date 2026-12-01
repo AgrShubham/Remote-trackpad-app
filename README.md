@@ -1,25 +1,25 @@
 <div align="center">
 
-# 🖱️ Remote Trackpad & Gamepad Pro
-### Transform your Android device into a MacBook-grade glass trackpad, 3-layout console gamepad, mechanical keyboard & Hifi media deck for Windows PCs.
+# 🖱️ Remote Trackpad Pro
+### Transform your Android phone into a low-latency trackpad, Gboard-ergonomic PC keyboard, pro gamepad, screen mirror, HD webcam & studio media remote.
 
-[![GitHub Release](https://img.shields.io/github/v/release/AgrShubham/Remote-trackpad-app?style=for-the-badge&color=2563eb&logo=github)](https://github.com/AgrShubham/Remote-trackpad-app/releases)
+[![GitHub Release](https://img.shields.io/github/v/release/AgrShubham/Remote-trackpad-app?style=for-the-badge&color=14b8a6&logo=github)](https://github.com/AgrShubham/Remote-trackpad-app/releases)
+[![Official Website](https://img.shields.io/badge/🌐_Website-remotemousewebsite.vercel.app-18181b?style=for-the-badge)](https://remotemousewebsite.vercel.app)
 [![React Native](https://img.shields.io/badge/React_Native-0.76.6-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactnative.dev/)
 [![Android SDK](https://img.shields.io/badge/Android-14%2B_%7C_API_34-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![Platform](https://img.shields.io/badge/Platform-Windows_10_%2F_11-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://microsoft.com/windows)
 [![Latency](https://img.shields.io/badge/UDP_Motion_Engine-<1ms_Latency-10b981?style=for-the-badge&logo=fastapi&logoColor=white)](#-dual-channel-network-architecture)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b.svg?style=for-the-badge)](LICENSE)
 
 <br/>
 
-[![Download Windows Server](https://img.shields.io/badge/💻_Download_Windows_Server-RemoteMouseServer.exe-2563eb?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/RemoteMouseServer.exe)
-[![Download Android App](https://img.shields.io/badge/📱_Download_Android_App-app--release.apk-10b981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/app-release.apk)
-[![Download Android TV Server](https://img.shields.io/badge/📺_Download_Android_TV_Server-android--tv--server.apk-7c3aed?style=for-the-badge&logo=android&logoColor=white)](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v1.6.0/android-tv-server.apk)
+[![Download Windows Server](https://img.shields.io/badge/💻_Download_Windows_Server-RemoteMouseServer.exe-14b8a6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v2.0.0/RemoteMouseServer.exe)
+[![Download Android App](https://img.shields.io/badge/📱_Download_Android_App-app--release.apk-10b981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v2.0.0/app-release.apk)
+[![Download Android TV Server](https://img.shields.io/badge/📺_Download_Android_TV_Server-android--tv--server.apk-7c3aed?style=for-the-badge&logo=android&logoColor=white)](https://github.com/AgrShubham/Remote-trackpad-app/releases/download/v2.0.0/android-tv-server.apk)
 
 <br/>
 
-![Remote Trackpad Pro Hero Banner](assets/banner.jpg)
+![Remote Trackpad Pro Hero Banner](assets/play_store_feature_1024x500.png)
 
 <p align="center">
   <a href="#-highlights">Highlights</a> •
@@ -38,109 +38,115 @@
 
 ## 🌟 Highlights
 
-**Remote Trackpad & Gamepad Pro** is an open-source, ultra-low latency wireless peripheral ecosystem that turns your Android phone or tablet into an input device for Windows 10 & 11 PCs. Designed for PC gaming, living room media entertainment, productivity, and desktop navigation:
+**Remote Trackpad Pro (v2.0.0)** is an open-source, ultra-low latency wireless peripheral ecosystem for Windows 10/11 and Android TV. Designed for productivity, gaming, presentations, and wireless streaming:
 
-- ⚡ **Sub-Millisecond UDP Motion Engine**: Cursor glides and thumbstick vectors bypass TCP congestion windows and head-of-line blocking via asynchronous direct UDP socket streaming (`port 5002`), injecting mouse movements directly into the Windows OS input pipeline with `<1ms` latency.
-- 📡 **Animated Wi-Fi Radar Auto-Discovery**: The host PC transmits discovery beacons over `port 5001`. The mobile app’s dual-wave radar scanner automatically detects and registers your computer for 1-tap instant pairing—zero manual IP typing needed.
-- 🖱️ **Calmed Natural Ballistics Trackpad**: Sub-pixel `0.1px` precision with calibrated macOS acceleration, a floating `⚡ 1.4× Sensitivity ▾` pill with an interactive scrubber and 4 presets (`Slow`, `Normal`, `Fast`, `Turbo`), double-tap drag locking, two-finger kinetic scrolling, and monolithic bottom click zones without touch focus artifacts.
-- 🎮 **3-Way Pro Console Gamepad**: Switch dynamically between **Arc (Ergonomic Mobile Handheld)**, **Xbox (Asymmetric)**, and **PlayStation (Symmetric)** layouts. Features curved top-corner shoulder wrap triggers (`LT`/`LB`, `RT`/`RB`), jewel-style ABXY diamond buttons, and a live `⚙️ Thumbstick Tuning` drawer (5%–30% deadzone, 0.5×–2.5× sensitivity).
-- ⌨️ **Stretched 80% Mechanical Keyboard**: 100% full-width mobile chassis with 3D beveled keycaps (`translateY: 2px` press travel), physical green LED indicators for `Caps Lock`, `Ctrl`, and `Alt`, a dedicated bottom navigation arrow cluster (`◀ ▲ ▼ ▶ Home End PgUp PgDn`), and portrait/landscape edge-to-edge support.
-- 🎵 **Modern Hifi Media Remote**: Interactive touch volume scrubber (`0%–100%`) with live percentage display, `− 4%` / `+ 4%` step buttons, glowing mute toggle, circular 70px Play/Pause transport pod, `⏪ -10s` / `+10s ⏩` video seek buttons, and full PC video player controls (`F` fullscreen, `C` subtitles, `Esc`).
-- ⚙️ **Settings & Preferences Drawer**: Granular tactile haptic intensity modulation (`Subtle`, `Medium`, `Strong`), screen keep-awake toggle, 5 jewel accent color palettes (Cobalt Blue, Cyber Emerald, Neon Violet, Sunset Amber, Crimson Red), and high-contrast pairing QR hub.
-- 🛡️ **100% Local, Private & Driverless**: Operates exclusively across your local Wi-Fi or mobile hotspot. Zero cloud servers, zero background telemetry, and zero third-party kernel drivers or anti-cheat flags.
+- ⚡ **Sub-Millisecond UDP Motion Engine**: Cursor glides and thumbstick vectors stream over asynchronous UDP (`port 5002`) with `<1ms` LAN latency.
+- 📡 **Wi-Fi Radar Auto-Discovery & Redesigned Connection Gate**: Host servers broadcast over `port 5001` for instant 1-tap pairing, alongside a rebuilt theme-synced Connection Gate and Android hardware Back navigation.
+- 🖱️ **Precision Multi-Touch Trackpad**: Sub-pixel acceleration, adjustable `1.0×–2.5×` sensitivity, two-finger scroll, tap-to-click, and dedicated Left / Scroll / Right bar.
+- ⌨️ **Gboard-Ergonomic Keyboard**: 5-row Android Gboard layout with floating tap & long-press preview bubbles, `?123` / `=\<` symbol pages, hold-repeat Backspace, and a top PC toolbar (`⊞ Fn`, `Esc`, `Tab`, `Ctrl`, `Alt`, `Caps`, `Del`, `📋 Text`).
+- 🖥️ **Show on PC (Screen Mirroring & HD Webcam)**: Real-time `MediaProjection` screen mirroring (`540p`/`720p`/`1080p`) and CameraX HD Phone Webcam (`720p`/`1080p`, Front/Back, Torch) with **OBS Virtual Camera / UnityCapture** support for Zoom, Teams, Meet, and OBS.
+- 🎮 **3-Way Pro Console Gamepad**: Customizable **Arc**, **Xbox**, and **PlayStation** layouts with analog triggers, ambient mouse, and live deadzone/sensitivity tuning.
+- 🎵 **Matte Monochromatic Media, Presentation & Macros**: Studio-grade monochromatic decks for volume/playback, rehearsal countdown timer + slide triggers, and one-tap Windows/Browser/Editing hotkeys.
+- 💻 **Redesigned Windows PC Server**: Cyber Obsidian & Teal desktop control center with live telemetry, pairing & share QR codes, official website link, and 1-click **WhatsApp sharing**.
+- 🛡️ **100% Local, Private & System-Themed**: Defaults to your phone's System Theme (Dark / Studio Light), stores all settings & gamepad profiles locally on-device, and never sends data to the cloud.
 
 ---
 
-## 📸 Visual Showcase
+## 📸 Visual Showcase (v2.0.0)
 
 <div align="center">
 
-### 🖱️ Precision Trackpad & 🎵 Hifi Media Remote Deck
+### 🏠 Command Hub & 📡 Connection Gate
 
 <table>
   <tr>
-    <th align="center" width="50%">🖱️ Precision Glass Trackpad</th>
-    <th align="center" width="50%">🎵 Modern Hifi Media Deck</th>
+    <th align="center" width="50%">🏠 Command Hub Dashboard</th>
+    <th align="center" width="50%">📡 Server Connection Gate</th>
   </tr>
   <tr>
     <td align="center">
-      <img src="assets/trackpad_preview.jpeg" width="310" alt="Precision Trackpad Screen" style="border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" /><br/>
-      <sub>Floating <b>1.4× Sensitivity ▾</b> pill, live ping badge, edge-to-edge glass surface, and seamless bottom Left/Right click zones.</sub>
+      <img src="assets/store_screenshots/01_dashboard.png" width="300" alt="Command Hub Dashboard" style="border-radius: 14px;" /><br/>
+      <sub>Branded header with official logo, live host status card, and 6 quick-launch Control Decks.</sub>
     </td>
     <td align="center">
-      <img src="assets/media_remote_preview.jpeg" width="310" alt="Hifi Media Remote Deck" style="border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" /><br/>
-      <sub>Interactive Master Volume scrubber (0%–100%), circular glowing Play/Pause transport pod, ±10s seek, and streaming video controls.</sub>
+      <img src="assets/store_screenshots/10_connection_gate.png" width="300" alt="Server Connection Required" style="border-radius: 14px;" /><br/>
+      <sub>Theme-synced Wi-Fi radar scanner with 1-tap connect, manual rescan, and offline mode.</sub>
     </td>
   </tr>
 </table>
 
-### ⌨️ Stretched Mechanical Keyboard (Portrait & Landscape)
+### 🖱️ Precision Trackpad & ⌨️ Gboard-Ergonomic Keyboard
 
 <table>
   <tr>
-    <th align="center" width="50%">⌨️ Portrait Mechanical Keyboard</th>
-    <th align="center" width="50%">🖥️ Fullscreen Landscape Keyboard</th>
+    <th align="center" width="50%">🖱️ Precision Multi-Touch Trackpad</th>
+    <th align="center" width="50%">⌨️ Gboard-Layout PC Keyboard</th>
   </tr>
   <tr>
     <td align="center">
-      <img src="assets/keyboard_portrait_preview.jpeg" width="310" alt="Mechanical Keyboard Portrait" style="border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" /><br/>
-      <sub>3.5px drop bevel keycaps with physical travel depth, LED status lights (Caps/Ctrl/Alt), top utility bar, and dedicated navigation cluster.</sub>
+      <img src="assets/store_screenshots/02_trackpad.png" width="300" alt="Precision Trackpad Screen" style="border-radius: 14px;" /><br/>
+      <sub>Floating <b>1.4× Sensitivity ▾</b> pill, dot-matrix glass surface, Left/Scroll/Right bar, and quick text input.</sub>
     </td>
     <td align="center">
-      <img src="assets/keyboard_landscape_preview.jpeg" width="460" alt="Mechanical Keyboard Landscape" style="border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" /><br/>
-      <sub>100% stretched edge-to-edge landscape mode for two-thumb desktop typing, shortcuts, and PC command control.</sub>
+      <img src="assets/store_screenshots/05_keyboard.png" width="300" alt="Gboard Keyboard Screen" style="border-radius: 14px;" /><br/>
+      <sub>Familiar 5-row Gboard layout with secondary symbol hints, floating bubbles, ?123 layers, and PC Fn toolbar.</sub>
     </td>
   </tr>
 </table>
 
-### 🎮 Pro Console Gamepad (3 Layouts & Tuning Drawer)
+### 🎵 Media Deck & 📊 Slides Presenter (Matte Monochromatic)
 
 <table>
   <tr>
-    <th align="center" width="50%">🎮 Arc Mobile Handheld Layout</th>
-    <th align="center" width="50%">🎮 Xbox Layout (Asymmetric)</th>
+    <th align="center" width="50%">🎵 Studio Media Deck</th>
+    <th align="center" width="50%">📊 Slides & Rehearsal Presenter</th>
   </tr>
   <tr>
     <td align="center">
-      <img src="assets/gamepad_arc_preview.jpeg" width="460" alt="Arc Gamepad Layout" style="border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" /><br/>
-      <sub>Natural curved thumb sweep for mobile grip, jewel ABXY diamond, and top-corner wrap triggers.</sub>
+      <img src="assets/store_screenshots/04_media.png" width="300" alt="Studio Media Deck" style="border-radius: 14px;" /><br/>
+      <sub>Monochrome volume scrubber, high-contrast Play/Pause disc, ±10s seek, and cinema controls.</sub>
     </td>
     <td align="center">
-      <img src="assets/gamepad_xbox_preview.jpeg" width="460" alt="Xbox Gamepad Layout" style="border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" /><br/>
-      <sub>Upper-left Left Stick for primary movement, lower-left D-Pad, right-side aim stick, and Select/Start buttons.</sub>
-    </td>
-  </tr>
-  <tr>
-    <th align="center" width="50%">🎮 PlayStation Layout (Symmetric)</th>
-    <th align="center" width="50%">⚙️ Thumbstick Tuning Drawer</th>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="assets/gamepad_playstation_preview.jpeg" width="460" alt="PlayStation Gamepad Layout" style="border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" /><br/>
-      <sub>Upper-left D-Pad, dual side-by-side lower thumbsticks, jewel ABXY action cluster, and safety release.</sub>
-    </td>
-    <td align="center">
-      <img src="assets/gamepad_tuning_preview.jpeg" width="460" alt="Thumbstick Tuning Drawer" style="border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" /><br/>
-      <sub>Interactive tuning drawer with draggable Inner Deadzone (5%–30%) and Aim Sensitivity (0.5×–2.5×) sliders.</sub>
+      <img src="assets/store_screenshots/06_presentation.png" width="300" alt="Presentation Deck" style="border-radius: 14px;" /><br/>
+      <sub>Countdown timer with 5m/1m haptic alerts, slideshow shortcuts (F5/B/W/Esc), and giant slide pads.</sub>
     </td>
   </tr>
 </table>
 
-### 📡 Wi-Fi Radar Connection & ⚙️ Settings Hub
+### ⚡ Quick Macros & 🖥️ Show on PC (Screen Mirror + Webcam)
 
 <table>
   <tr>
-    <th align="center" width="50%">📡 Host Connection & Wi-Fi Radar</th>
-    <th align="center" width="50%">⚙️ Settings & Preferences Drawer</th>
+    <th align="center" width="50%">⚡ Quick PC Macros</th>
+    <th align="center" width="50%">🖥️ Show on PC (Mirror & Webcam)</th>
   </tr>
   <tr>
     <td align="center">
-      <img src="assets/connection_modal_preview.jpeg" width="310" alt="Connection Modal" style="border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" /><br/>
-      <sub>Dual-wave Wi-Fi radar, discovered PC cards with <b>&lt;1ms UDP Engine</b> tags, 1-tap recent connection chips, and QR code pairing hub.</sub>
+      <img src="assets/store_screenshots/07_macros.png" width="300" alt="Quick Macros Screen" style="border-radius: 14px;" /><br/>
+      <sub>Categorized Windows, Editing, Browser, and System hotkeys with monochrome keycap pills.</sub>
     </td>
     <td align="center">
-      <img src="assets/settings_preferences_preview.jpeg" width="310" alt="Settings & Preferences Modal" style="border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" /><br/>
-      <sub>Tactile haptics modulation (Subtle/Medium/Strong), Keep Screen Awake, 5 jewel accent color palettes, and streaming preferences.</sub>
+      <img src="assets/store_screenshots/08_show_on_pc.png" width="300" alt="Show on PC Screen" style="border-radius: 14px;" /><br/>
+      <sub>Real-time Screen Mirroring (540p–1080p) and HD Phone Webcam with Virtual Camera status.</sub>
+    </td>
+  </tr>
+</table>
+
+### 🎮 Pro Gamepad & ⚙️ Settings v2.0.0
+
+<table>
+  <tr>
+    <th align="center" width="50%">🎮 Dual-Stick Landscape Gamepad</th>
+    <th align="center" width="50%">⚙️ Monochromatic Settings v2.0.0</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="assets/store_screenshots/03_gamepad.png" width="440" alt="Dual-Stick Gamepad" style="border-radius: 14px;" /><br/>
+      <sub>Customizable Xbox/PlayStation layouts with analog triggers, rumble, and ambient mouse swipe.</sub>
+    </td>
+    <td align="center">
+      <img src="assets/store_screenshots/09_settings.png" width="300" alt="Settings v2.0.0" style="border-radius: 14px;" /><br/>
+      <sub>System/Dark/Light themes, local backup/restore, Show on PC defaults, diagnostics & WhatsApp sharing.</sub>
     </td>
   </tr>
 </table>
