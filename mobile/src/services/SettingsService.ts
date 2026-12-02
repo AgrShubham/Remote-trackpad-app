@@ -7,6 +7,7 @@ export type ThemeMode = 'dark' | 'light' | 'system';
 export type LaunchDeckOption = 'hub' | 'touchpad' | 'keyboard' | 'gamepad';
 export type MirrorQualityOption = '540p' | '720p' | '1080p';
 export type WebcamResOption = '720p' | '1080p';
+export type KeyboardHeightOption = 'compact' | 'normal' | 'tall';
 
 export interface AppSettings {
   themeMode: ThemeMode;
@@ -28,6 +29,10 @@ export interface AppSettings {
   // Keyboard & Gboard
   keyboardPreviewBubbles: boolean;
   keyboardSoundEnabled: boolean;
+  keyboardShowNumberRow: boolean;
+  keyboardShowLongPressHints: boolean;
+  keyboardShowMiniTrackpad: boolean;
+  keyboardKeyHeight: KeyboardHeightOption;
   // Show on PC
   mirrorQuality: MirrorQualityOption;
   webcamResolution: WebcamResOption;
@@ -57,6 +62,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   swapMouseButtons: false,
   keyboardPreviewBubbles: true,
   keyboardSoundEnabled: true,
+  keyboardShowNumberRow: true,
+  keyboardShowLongPressHints: true,
+  keyboardShowMiniTrackpad: true,
+  keyboardKeyHeight: 'normal',
   mirrorQuality: '720p',
   webcamResolution: '720p',
   autoOpenPcViewer: true,
@@ -165,6 +174,20 @@ class SettingsService {
       await AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
     } catch (e) {
       console.warn('Failed to persist setting:', e);
+    }
+  }
+
+  public async updateSettings(partial: Partial<AppSettings>) {
+    this.settings = { ...this.settings, ...partial };
+    if ('keepAwake' in partial) {
+      this.applyKeepAwake();
+    }
+    this.notify();
+
+    try {
+      await AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
+    } catch (e) {
+      console.warn('Failed to persist settings:', e);
     }
   }
 

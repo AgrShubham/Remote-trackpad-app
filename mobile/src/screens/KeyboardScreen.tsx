@@ -8,12 +8,13 @@ import {
   PanResponder,
   GestureResponderEvent,
   ScrollView,
+  Modal,
   useWindowDimensions,
 } from 'react-native';
-import Svg, { Rect, Circle, Defs, Pattern } from 'react-native-svg';
+import Svg, { Rect, Circle, Defs, Pattern, Path } from 'react-native-svg';
 import { socketService } from '../services/SocketService';
 import { hapticsService } from '../services/HapticsService';
-import { settingsService } from '../services/SettingsService';
+import { settingsService, AppSettings, KeyboardHeightOption } from '../services/SettingsService';
 import { useTheme } from '../theme/ThemeContext';
 import { Keycap } from '../components/Keycap';
 
@@ -38,18 +39,28 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
   const [isCtrlLatched, setIsCtrlLatched] = useState(false);
   const [isAltLatched, setIsAltLatched] = useState(false);
   const [isQuickTextOpen, setIsQuickTextOpen] = useState(false);
+  const [isKbdSettingsOpen, setIsKbdSettingsOpen] = useState(false);
+  const [kbdSettings, setKbdSettings] = useState<AppSettings>(() => settingsService.getSettings());
 
   // Trackpad States
-  const [speed, setSpeed] = useState<number>(settingsService.getSettings().pointerSpeed);
+  const [speed, setSpeed] = useState<number>(kbdSettings.pointerSpeed);
   const [leftActive, setLeftActive] = useState<boolean>(false);
   const [rightActive, setRightActive] = useState<boolean>(false);
 
   React.useEffect(() => {
     const unsub = settingsService.subscribe((next) => {
+      setKbdSettings(next);
       setSpeed(next.pointerSpeed);
     });
     return unsub;
   }, []);
+
+  const keyHeight =
+    kbdSettings.keyboardKeyHeight === 'compact'
+      ? 38
+      : kbdSettings.keyboardKeyHeight === 'tall'
+      ? 50
+      : 44;
 
   // Precision Trackpad Gesture Engine
   const lastTouchTime = useRef<number>(0);
@@ -345,6 +356,7 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
   const mainContent = (
     <>
       {/* ================= 1. UPPER PRECISION TRACKPAD ================= */}
+      {kbdSettings.keyboardShowMiniTrackpad && (
       <View
         style={[
           styles.trackpadSection,
@@ -426,6 +438,7 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
           </TouchableOpacity>
         </View>
       </View>
+      )}
 
       {/* ================= 2. GBOARD-STYLE TOP PC TOOLBAR STRIP ================= */}
       <View
@@ -517,7 +530,7 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
           </View>
         </ScrollView>
 
-        {/* Right Anchor: Direct Text / Voice Input Drawer */}
+        {/* Right Anchors: Direct Text & Gboard Keyboard Settings */}
         <TouchableOpacity
           style={[
             styles.toolbarIconBtn,
@@ -538,8 +551,34 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
               { color: isQuickTextOpen ? accent.primary : tokens.textWhite },
             ]}
           >
-            📋 Text
+            Text
           </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.toolbarGearBtn,
+            {
+              backgroundColor: isKbdSettingsOpen ? accent.bgSoft : tokens.cardBase,
+              borderColor: isKbdSettingsOpen ? accent.border : tokens.borderSubtle,
+            },
+          ]}
+          onPress={() => {
+            hapticsService.light();
+            setIsKbdSettingsOpen(true);
+          }}
+          activeOpacity={0.8}
+        >
+          <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+            <Circle cx={12} cy={12} r={3.2} stroke={isKbdSettingsOpen ? accent.primary : tokens.textWhite} strokeWidth={2} />
+            <Path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"
+              stroke={isKbdSettingsOpen ? accent.primary : tokens.textWhite}
+              strokeWidth={1.7}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
         </TouchableOpacity>
       </View>
 
@@ -585,32 +624,34 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
       >
         {activeDeck === 'qwerty' ? (
           <>
-            {/* Row 1: Gboard Number Row (with long-press symbol hints) */}
-            <View style={styles.row}>
-              {[
-                { l: '1', h: '!' },
-                { l: '2', h: '@' },
-                { l: '3', h: '#' },
-                { l: '4', h: '$' },
-                { l: '5', h: '%' },
-                { l: '6', h: '^' },
-                { l: '7', h: '&' },
-                { l: '8', h: '*' },
-                { l: '9', h: '(' },
-                { l: '0', h: ')' },
-              ].map((item) => (
-                <Keycap
-                  key={item.l}
-                  label={item.l}
-                  hint={item.h}
-                  code={item.l}
-                  longPressCode={item.h}
-                  height={44}
-                  showPreviewBubble
-                  onPress={handleKeyPress}
-                />
-              ))}
-            </View>
+            {/* Row 1: Gboard Number Row (configurable in Keyboard Settings) */}
+            {kbdSettings.keyboardShowNumberRow && (
+              <View style={styles.row}>
+                {[
+                  { l: '1', h: '!' },
+                  { l: '2', h: '@' },
+                  { l: '3', h: '#' },
+                  { l: '4', h: '$' },
+                  { l: '5', h: '%' },
+                  { l: '6', h: '^' },
+                  { l: '7', h: '&' },
+                  { l: '8', h: '*' },
+                  { l: '9', h: '(' },
+                  { l: '0', h: ')' },
+                ].map((item) => (
+                  <Keycap
+                    key={item.l}
+                    label={item.l}
+                    hint={kbdSettings.keyboardShowLongPressHints ? item.h : undefined}
+                    code={item.l}
+                    longPressCode={item.h}
+                    height={keyHeight}
+                    showPreviewBubble={kbdSettings.keyboardPreviewBubbles}
+                    onPress={handleKeyPress}
+                  />
+                ))}
+              </View>
+            )}
 
             {/* Row 2: Q - P with Gboard secondary symbol hints */}
             <View style={styles.row}>
@@ -629,11 +670,11 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
                 <Keycap
                   key={item.l}
                   label={isShiftActive !== isCapsActive ? item.l : item.l.toLowerCase()}
-                  hint={item.h}
+                  hint={kbdSettings.keyboardShowLongPressHints ? item.h : undefined}
                   code={item.l.toLowerCase()}
                   longPressCode={item.h}
-                  height={46}
-                  showPreviewBubble
+                  height={keyHeight + 2}
+                  showPreviewBubble={kbdSettings.keyboardPreviewBubbles}
                   onPress={handleKeyPress}
                 />
               ))}
@@ -656,11 +697,11 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
                 <Keycap
                   key={item.l}
                   label={isShiftActive !== isCapsActive ? item.l : item.l.toLowerCase()}
-                  hint={item.h}
+                  hint={kbdSettings.keyboardShowLongPressHints ? item.h : undefined}
                   code={item.l.toLowerCase()}
                   longPressCode={item.h}
-                  height={46}
-                  showPreviewBubble
+                  height={keyHeight + 2}
+                  showPreviewBubble={kbdSettings.keyboardPreviewBubbles}
                   onPress={handleKeyPress}
                 />
               ))}
@@ -675,7 +716,7 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
                 longPressCode="caps_lock"
                 longPressLabel="Caps"
                 widthFactor={1.45}
-                height={46}
+                height={keyHeight + 2}
                 type="modifier"
                 hasLed
                 ledOn={isShiftActive || isCapsActive}
@@ -694,11 +735,11 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
                 <Keycap
                   key={item.l}
                   label={isShiftActive !== isCapsActive ? item.l : item.l.toLowerCase()}
-                  hint={item.h}
+                  hint={kbdSettings.keyboardShowLongPressHints ? item.h : undefined}
                   code={item.l.toLowerCase()}
                   longPressCode={item.h}
-                  height={46}
-                  showPreviewBubble
+                  height={keyHeight + 2}
+                  showPreviewBubble={kbdSettings.keyboardPreviewBubbles}
                   onPress={handleKeyPress}
                 />
               ))}
@@ -706,7 +747,7 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
                 label="⌫"
                 code="backspace"
                 widthFactor={1.45}
-                height={46}
+                height={keyHeight + 2}
                 type="utility"
                 repeatOnHold
                 onPress={handleKeyPress}
@@ -970,6 +1011,279 @@ export const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
       ) : (
         mainContent
       )}
+
+      {/* ================= GBOARD KEYBOARD SETTINGS MODAL ================= */}
+      <Modal
+        visible={isKbdSettingsOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsKbdSettingsOpen(false)}
+      >
+        <TouchableOpacity
+          style={styles.kbdModalBackdrop}
+          activeOpacity={1}
+          onPress={() => setIsKbdSettingsOpen(false)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={(e) => e.stopPropagation()}
+            style={[
+              styles.kbdModalCard,
+              {
+                backgroundColor: isDark ? '#121215' : '#ffffff',
+                borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(24,24,27,0.12)',
+              },
+            ]}
+          >
+            <View style={styles.kbdModalHeader}>
+              <View>
+                <Text style={[styles.kbdModalTitle, { color: isDark ? '#f8fafc' : '#18181b' }]}>
+                  Keyboard Settings
+                </Text>
+                <Text style={[styles.kbdModalSub, { color: tokens.textSecondary }]}>
+                  Customize layout, keycap height &amp; feedback
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={[
+                  styles.kbdCloseBtn,
+                  {
+                    backgroundColor: isDark ? '#1b1b20' : '#f4f4f5',
+                    borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(24,24,27,0.12)',
+                  },
+                ]}
+                onPress={() => setIsKbdSettingsOpen(false)}
+                activeOpacity={0.75}
+              >
+                <Text style={{ color: isDark ? '#f8fafc' : '#18181b', fontWeight: '700', fontSize: 13 }}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: isLandscape ? 230 : 440 }} showsVerticalScrollIndicator={false}>
+              <Text style={[styles.kbdSectionLabel, { color: tokens.textSecondary }]}>LAYOUT</Text>
+              <View style={styles.kbdSettingsGroup}>
+                {[
+                  {
+                    label: 'Number Row (1–0)',
+                    value: kbdSettings.keyboardShowNumberRow,
+                    key: 'keyboardShowNumberRow' as const,
+                  },
+                  {
+                    label: 'Long-Press Symbol Hints',
+                    value: kbdSettings.keyboardShowLongPressHints,
+                    key: 'keyboardShowLongPressHints' as const,
+                  },
+                  {
+                    label: 'Upper Mini-Trackpad',
+                    value: kbdSettings.keyboardShowMiniTrackpad,
+                    key: 'keyboardShowMiniTrackpad' as const,
+                  },
+                ].map((item) => {
+                  const tileBg = isDark ? '#1b1b20' : '#f4f4f5';
+                  const borderCol = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(24,24,27,0.10)';
+                  const activeBg = isDark ? '#ffffff' : '#18181b';
+                  const activeFg = isDark ? '#111114' : '#ffffff';
+                  return (
+                    <TouchableOpacity
+                      key={item.key}
+                      style={[styles.kbdRowBtn, { backgroundColor: tileBg, borderColor: borderCol }]}
+                      onPress={() => {
+                        hapticsService.light();
+                        settingsService.updateSettings({ [item.key]: !item.value });
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[styles.kbdRowLabel, { color: isDark ? '#f8fafc' : '#18181b' }]}>
+                        {item.label}
+                      </Text>
+                      <View
+                        style={[
+                          styles.kbdTogglePill,
+                          {
+                            backgroundColor: item.value ? activeBg : isDark ? '#121215' : '#ffffff',
+                            borderColor: borderCol,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '700',
+                            color: item.value ? activeFg : tokens.textSecondary,
+                          }}
+                        >
+                          {item.value ? 'On' : 'Off'}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+
+                {/* Keyboard Height Selector */}
+                <View
+                  style={[
+                    styles.kbdSegmentWrap,
+                    {
+                      backgroundColor: isDark ? '#1b1b20' : '#f4f4f5',
+                      borderColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(24,24,27,0.10)',
+                    },
+                  ]}
+                >
+                  <Text style={[styles.kbdRowLabel, { color: isDark ? '#f8fafc' : '#18181b', marginBottom: 8 }]}>
+                    Keyboard Height
+                  </Text>
+                  <View style={styles.kbdSegmentRow}>
+                    {(['compact', 'normal', 'tall'] as KeyboardHeightOption[]).map((opt) => {
+                      const active = kbdSettings.keyboardKeyHeight === opt;
+                      const activeBg = isDark ? '#ffffff' : '#18181b';
+                      const activeFg = isDark ? '#111114' : '#ffffff';
+                      return (
+                        <TouchableOpacity
+                          key={opt}
+                          style={[
+                            styles.kbdSegmentBtn,
+                            {
+                              backgroundColor: active ? activeBg : isDark ? '#121215' : '#ffffff',
+                              borderColor: active
+                                ? activeBg
+                                : isDark
+                                ? 'rgba(255,255,255,0.10)'
+                                : 'rgba(24,24,27,0.10)',
+                            },
+                          ]}
+                          onPress={() => {
+                            hapticsService.light();
+                            settingsService.updateSettings({ keyboardKeyHeight: opt });
+                          }}
+                          activeOpacity={0.8}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '700',
+                              color: active ? activeFg : tokens.textSecondary,
+                              textTransform: 'capitalize',
+                            }}
+                          >
+                            {opt}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+
+              <Text style={[styles.kbdSectionLabel, { color: tokens.textSecondary, marginTop: 14 }]}>
+                FEEDBACK &amp; TRACKPAD
+              </Text>
+              <View style={styles.kbdSettingsGroup}>
+                {[
+                  {
+                    label: 'Pop-up on Keypress',
+                    value: kbdSettings.keyboardPreviewBubbles,
+                    key: 'keyboardPreviewBubbles' as const,
+                  },
+                  {
+                    label: 'Keypress Haptics',
+                    value: kbdSettings.hapticsEnabled,
+                    key: 'hapticsEnabled' as const,
+                  },
+                  {
+                    label: 'Keypress Sound',
+                    value: kbdSettings.keyboardSoundEnabled,
+                    key: 'keyboardSoundEnabled' as const,
+                  },
+                ].map((item) => {
+                  const tileBg = isDark ? '#1b1b20' : '#f4f4f5';
+                  const borderCol = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(24,24,27,0.10)';
+                  const activeBg = isDark ? '#ffffff' : '#18181b';
+                  const activeFg = isDark ? '#111114' : '#ffffff';
+                  return (
+                    <TouchableOpacity
+                      key={item.key}
+                      style={[styles.kbdRowBtn, { backgroundColor: tileBg, borderColor: borderCol }]}
+                      onPress={() => {
+                        hapticsService.light();
+                        settingsService.updateSettings({ [item.key]: !item.value });
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[styles.kbdRowLabel, { color: isDark ? '#f8fafc' : '#18181b' }]}>
+                        {item.label}
+                      </Text>
+                      <View
+                        style={[
+                          styles.kbdTogglePill,
+                          {
+                            backgroundColor: item.value ? activeBg : isDark ? '#121215' : '#ffffff',
+                            borderColor: borderCol,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '700',
+                            color: item.value ? activeFg : tokens.textSecondary,
+                          }}
+                        >
+                          {item.value ? 'On' : 'Off'}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={styles.kbdModalFooter}>
+                <TouchableOpacity
+                  style={[
+                    styles.kbdFooterBtn,
+                    {
+                      backgroundColor: isDark ? '#1b1b20' : '#f4f4f5',
+                      borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(24,24,27,0.12)',
+                    },
+                  ]}
+                  onPress={() => {
+                    hapticsService.light();
+                    settingsService.updateSettings({
+                      keyboardShowNumberRow: true,
+                      keyboardShowLongPressHints: true,
+                      keyboardShowMiniTrackpad: true,
+                      keyboardKeyHeight: 'normal',
+                      keyboardPreviewBubbles: true,
+                      hapticsEnabled: true,
+                      keyboardSoundEnabled: true,
+                    });
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: isDark ? '#f8fafc' : '#18181b' }}>
+                    Reset Defaults
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.kbdFooterBtn,
+                    {
+                      backgroundColor: isDark ? '#ffffff' : '#18181b',
+                      borderColor: isDark ? '#ffffff' : '#18181b',
+                    },
+                  ]}
+                  onPress={() => setIsKbdSettingsOpen(false)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: isDark ? '#111114' : '#ffffff' }}>
+                    Done
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
@@ -1158,5 +1472,109 @@ const styles = StyleSheet.create({
   },
   spacerHalf: {
     flex: 0.5,
+  },
+  toolbarGearBtn: {
+    width: 34,
+    height: 32,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 5,
+  },
+  kbdModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.68)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  kbdModalCard: {
+    width: '100%',
+    maxWidth: 410,
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 20,
+  },
+  kbdModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  kbdModalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  kbdModalSub: {
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  kbdCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kbdSectionLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.9,
+    marginBottom: 8,
+  },
+  kbdSettingsGroup: {
+    gap: 8,
+  },
+  kbdRowBtn: {
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  kbdRowLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  kbdTogglePill: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  kbdSegmentWrap: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+  },
+  kbdSegmentRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  kbdSegmentBtn: {
+    flex: 1,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kbdModalFooter: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 16,
+  },
+  kbdFooterBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
