@@ -9,13 +9,13 @@ import {
   TextInput,
   ActivityIndicator,
 } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { socketService, ConnectionStatus } from '../services/SocketService';
 import { discoveryService, DiscoveredHost } from '../services/DiscoveryService';
 import { autoConnectService } from '../services/AutoConnectService';
 import { hapticsService } from '../services/HapticsService';
 import { useTheme } from '../theme/ThemeContext';
-import { DarkTokens } from '../theme/cyberTokens';
 import { openOfficialDownloads } from '../config/websiteConfig';
 
 const RECENT_SERVERS_KEY = '@remote_mouse_recent_servers_v1';
@@ -25,12 +25,26 @@ interface ServerSwitcherDrawerProps {
   onClose: () => void;
 }
 
+const MonitorIcon: React.FC<{ color: string }> = ({ color }) => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Rect x={3} y={4} width={18} height={12} rx={2} stroke={color} strokeWidth={1.8} />
+    <Path d="M8 20h8M12 16v4" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+  </Svg>
+);
+
+const ClockIcon: React.FC<{ color: string }> = ({ color }) => (
+  <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+    <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={1.8} />
+    <Path d="M12 7v5l3 2" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
 export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
   visible,
   onClose,
 }) => {
-  const { isDark, tokens } = useTheme();
-  const styles = useMemo(() => createStyles(tokens, isDark), [tokens, isDark]);
+  const { isDark } = useTheme();
+  const styles = useMemo(() => createStyles(isDark), [isDark]);
   const [hosts, setHosts] = useState<DiscoveredHost[]>([]);
   const [recentServers, setRecentServers] = useState<DiscoveredHost[]>([]);
   const [status, setStatus] = useState<ConnectionStatus>(socketService.getStatus());
@@ -73,7 +87,7 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
     hapticsService.light();
     setIsScanning(true);
     discoveryService.rescan();
-    setTimeout(() => setIsScanning(false), 2000);
+    setTimeout(() => setIsScanning(false), 1500);
   };
 
   const handleConnect = async (host: {
@@ -93,7 +107,6 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
 
     await autoConnectService.rememberServer(serverObj);
 
-    // Save to recents
     try {
       const filtered = recentServers.filter(
         (s) => !(s.ip === serverObj.ip && s.port === serverObj.port)
@@ -114,6 +127,8 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
 
   const currentHostIp = socketService.getHostIp();
   const currentServerName = socketService.getServerName();
+  const inkPrimary = isDark ? '#f8fafc' : '#18181b';
+  const inkMuted = isDark ? '#a1a1aa' : '#52525b';
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -121,30 +136,29 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
         <TouchableOpacity style={styles.backdropTouch} onPress={onClose} activeOpacity={1} />
 
         <View style={styles.sheet}>
-          {/* Handle Bar */}
           <View style={styles.dragHandle} />
 
           {/* Header */}
           <View style={styles.header}>
-            <View>
-              <Text style={styles.sheetTitle}>Switch PC Server</Text>
-              <Text style={styles.sheetSubtitle}>Migrate connection to another host PC</Text>
+            <View style={{ flex: 1, marginRight: 12 }}>
+              <Text style={styles.sheetTitle}>Switch Host Server</Text>
+              <Text style={styles.sheetSubtitle}>Connect or migrate to another PC or TV</Text>
             </View>
 
             <View style={styles.headerRight}>
               <TouchableOpacity
                 style={styles.rescanBtn}
                 onPress={handleRescan}
-                activeOpacity={0.7}
+                activeOpacity={0.75}
               >
                 {isScanning ? (
-                  <ActivityIndicator size="small" color="#3b82f6" />
+                  <ActivityIndicator size="small" color={inkPrimary} />
                 ) : (
-                  <Text style={styles.rescanBtnText}>🔄 Rescan</Text>
+                  <Text style={styles.rescanBtnText}>Rescan</Text>
                 )}
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
+              <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.75}>
                 <Text style={styles.closeBtnText}>✕</Text>
               </TouchableOpacity>
             </View>
@@ -156,14 +170,16 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
               <View style={styles.activeCard}>
                 <View style={styles.activeHeaderRow}>
                   <View style={styles.activeDot} />
-                  <Text style={styles.activeTag}>CURRENTLY CONNECTED</Text>
+                  <Text style={styles.activeTag}>CONNECTED</Text>
                 </View>
                 <View style={styles.activeDetailsRow}>
                   <View style={styles.activeTextCol}>
-                    <Text style={styles.activeName}>
+                    <Text style={styles.activeName} numberOfLines={1}>
                       {currentServerName || currentHostIp || 'Connected Server'}
                     </Text>
-                    <Text style={styles.activeIp}>{currentHostIp}</Text>
+                    <Text style={styles.activeIp} numberOfLines={1}>
+                      {currentHostIp}
+                    </Text>
                   </View>
                   <TouchableOpacity
                     style={styles.disconnectBtn}
@@ -178,11 +194,13 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
 
             {/* Discovered Servers Section */}
             <View style={styles.section}>
-              <Text style={styles.sectionHeader}>DISCOVERED PCS ON WI-FI ({hosts.length})</Text>
+              <Text style={styles.sectionHeader}>
+                DISCOVERED ON WI-FI ({hosts.length})
+              </Text>
 
               {hosts.length === 0 ? (
                 <View style={styles.emptyCard}>
-                  <Text style={styles.emptyText}>No other servers broadcasting on LAN</Text>
+                  <Text style={styles.emptyText}>No host servers broadcasting on LAN</Text>
                   <Text style={styles.emptySubtext}>
                     Ensure the Windows PC or Android TV server is running on the same Wi-Fi.
                   </Text>
@@ -191,7 +209,8 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                 hosts.map((host) => {
                   const isCurrent =
                     status === 'connected' &&
-                    (currentHostIp === host.ip || (host.allIps && host.allIps.includes(currentHostIp)));
+                    (currentHostIp === host.ip ||
+                      (host.allIps && host.allIps.includes(currentHostIp)));
                   return (
                     <TouchableOpacity
                       key={`${host.ip}:${host.port}`}
@@ -200,11 +219,15 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                       activeOpacity={isCurrent ? 1 : 0.8}
                     >
                       <View style={styles.hostLeft}>
-                        <Text style={styles.hostEmoji}>🖥️</Text>
-                        <View style={{ flex: 1, marginRight: 8 }}>
-                          <Text style={styles.hostTitle} numberOfLines={1}>{host.name}</Text>
+                        <View style={styles.hostIconBox}>
+                          <MonitorIcon color={inkPrimary} />
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+                          <Text style={styles.hostTitle} numberOfLines={1}>
+                            {host.name}
+                          </Text>
                           <Text style={styles.hostSubtitle} numberOfLines={1}>
-                            {host.ip}:{host.port} • UDP {host.udpPort || 5002}
+                            {host.ip}:{host.port} · UDP {host.udpPort || 5002}
                           </Text>
                         </View>
                       </View>
@@ -215,7 +238,7 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                         </View>
                       ) : (
                         <View style={styles.switchPill}>
-                          <Text style={styles.switchPillText}>Switch ➔</Text>
+                          <Text style={styles.switchPillText}>Switch</Text>
                         </View>
                       )}
                     </TouchableOpacity>
@@ -236,15 +259,21 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                     activeOpacity={0.8}
                   >
                     <View style={styles.recentLeft}>
-                      <Text style={styles.recentIcon}>🕒</Text>
-                      <View>
-                        <Text style={styles.recentName}>{s.name || s.ip}</Text>
-                        <Text style={styles.recentIp}>
+                      <View style={styles.recentIconBox}>
+                        <ClockIcon color={inkMuted} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+                        <Text style={styles.recentName} numberOfLines={1}>
+                          {s.name || s.ip}
+                        </Text>
+                        <Text style={styles.recentIp} numberOfLines={1}>
                           {s.ip}:{s.port}
                         </Text>
                       </View>
                     </View>
-                    <Text style={styles.recentConnect}>Connect ➔</Text>
+                    <View style={styles.recentConnectPill}>
+                      <Text style={styles.recentConnect}>Connect</Text>
+                    </View>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -257,9 +286,8 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                 onPress={() => setShowManual((p) => !p)}
                 activeOpacity={0.8}
               >
-                <Text style={styles.manualToggleText}>
-                  {showManual ? '▼ Hide Manual Entry' : '▶ Enter IP Manually'}
-                </Text>
+                <Text style={styles.manualToggleText}>Enter IP Address Manually</Text>
+                <Text style={styles.manualToggleChevron}>{showManual ? '−' : '+'}</Text>
               </TouchableOpacity>
 
               {showManual && (
@@ -268,7 +296,7 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                   <TextInput
                     style={styles.input}
                     placeholder="192.168.1.100"
-                    placeholderTextColor="#64748b"
+                    placeholderTextColor={inkMuted}
                     value={manualIp}
                     onChangeText={setManualIp}
                     keyboardType="numeric"
@@ -281,7 +309,7 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                       <TextInput
                         style={styles.input}
                         placeholder="5000"
-                        placeholderTextColor="#64748b"
+                        placeholderTextColor={inkMuted}
                         value={manualPort}
                         onChangeText={setManualPort}
                         keyboardType="numeric"
@@ -292,7 +320,7 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                       <TextInput
                         style={styles.input}
                         placeholder="5002"
-                        placeholderTextColor="#64748b"
+                        placeholderTextColor={inkMuted}
                         value={manualUdpPort}
                         onChangeText={setManualUdpPort}
                         keyboardType="numeric"
@@ -303,7 +331,7 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                   <TouchableOpacity
                     style={[
                       styles.manualConnectBtn,
-                      !manualIp.trim() && { opacity: 0.5 },
+                      !manualIp.trim() && { opacity: 0.45 },
                     ]}
                     disabled={!manualIp.trim()}
                     onPress={() =>
@@ -324,10 +352,10 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
 
             {/* Official Website Server Download Prompt */}
             <View style={styles.websitePromptCard}>
-              <View style={{ flex: 1, marginRight: 10 }}>
-                <Text style={styles.websitePromptTitle}>Need the Windows or Android TV server?</Text>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 12 }}>
+                <Text style={styles.websitePromptTitle}>Need the Windows or TV server?</Text>
                 <Text style={styles.websitePromptSub}>
-                  Download the latest host app from our official website
+                  Download the latest host app from our website
                 </Text>
               </View>
               <TouchableOpacity
@@ -338,7 +366,7 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
                 }}
                 activeOpacity={0.85}
               >
-                <Text style={styles.websitePromptBtnText}>Get Server ↗</Text>
+                <Text style={styles.websitePromptBtnText}>Get Server</Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -348,339 +376,416 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
   );
 };
 
-const createStyles = (tokens: typeof DarkTokens, isDark: boolean) =>
-  StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: isDark ? 'rgba(0, 0, 0, 0.65)' : 'rgba(15, 23, 42, 0.4)',
-  },
-  backdropTouch: {
-    flex: 1,
-  },
-  sheet: {
-    backgroundColor: tokens.bgSurface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    borderColor: tokens.borderLight,
-    maxHeight: '85%',
-    paddingBottom: 24,
-  },
-  dragHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: tokens.borderLight,
-    alignSelf: 'center',
-    marginTop: 10,
-    marginBottom: 8,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.borderSubtle,
-  },
-  sheetTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: tokens.textWhite,
-  },
-  sheetSubtitle: {
-    fontSize: 11,
-    color: tokens.textSecondary,
-    marginTop: 2,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  rescanBtn: {
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)',
-    borderWidth: 1,
-    borderColor: tokens.borderLight,
-  },
-  rescanBtnText: {
-    fontSize: 12,
-    color: tokens.blue,
-    fontWeight: '600',
-  },
-  closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeBtnText: {
-    fontSize: 13,
-    color: tokens.textSecondary,
-    fontWeight: '700',
-  },
-  body: {
-    paddingHorizontal: 18,
-    paddingTop: 14,
-  },
-  activeCard: {
-    backgroundColor: isDark ? 'rgba(74, 222, 128, 0.08)' : 'rgba(5, 150, 105, 0.08)',
-    borderWidth: 1,
-    borderColor: isDark ? 'rgba(74, 222, 128, 0.3)' : 'rgba(5, 150, 105, 0.3)',
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 16,
-  },
-  activeHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  activeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: tokens.statusConnected,
-    marginRight: 6,
-  },
-  activeTag: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: tokens.statusConnected,
-    letterSpacing: 0.8,
-  },
-  activeDetailsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  activeTextCol: {
-    flex: 1,
-  },
-  activeName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: tokens.textWhite,
-  },
-  activeIp: {
-    fontSize: 11,
-    color: tokens.textSecondary,
-    marginTop: 1,
-  },
-  disconnectBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    borderWidth: 1,
-    borderColor: '#ef4444',
-  },
-  disconnectBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#ef4444',
-  },
-  section: {
-    marginBottom: 18,
-  },
-  sectionHeader: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: tokens.textMuted,
-    letterSpacing: 1.1,
-    marginBottom: 10,
-  },
-  emptyCard: {
-    backgroundColor: isDark ? '#27272a' : tokens.cardElevated,
-    borderRadius: 12,
-    padding: 14,
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: tokens.textWhite,
-    marginBottom: 2,
-  },
-  emptySubtext: {
-    fontSize: 11,
-    color: tokens.textMuted,
-    textAlign: 'center',
-  },
-  hostCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: isDark ? '#27272a' : tokens.cardElevated,
-    borderWidth: 1,
-    borderColor: tokens.borderSubtle,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 8,
-  },
-  hostCardActive: {
-    borderColor: tokens.blue,
-    backgroundColor: isDark ? '#1b2234' : 'rgba(37, 99, 235, 0.08)',
-  },
-  hostLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  hostEmoji: {
-    fontSize: 22,
-    marginRight: 10,
-  },
-  hostTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: tokens.textWhite,
-  },
-  hostSubtitle: {
-    fontSize: 11,
-    color: tokens.textSecondary,
-    marginTop: 1,
-  },
-  switchPill: {
-    backgroundColor: '#2563eb',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-  },
-  switchPillText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  currentBadge: {
-    backgroundColor: isDark ? 'rgba(74, 222, 128, 0.2)' : 'rgba(5, 150, 105, 0.14)',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-  },
-  currentBadgeText: {
-    color: tokens.statusConnected,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  recentItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: isDark ? '#323236' : tokens.cardElevated,
-    borderRadius: 10,
-    marginBottom: 6,
-  },
-  recentLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  recentIcon: {
-    fontSize: 16,
-    marginRight: 10,
-  },
-  recentName: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: tokens.textWhite,
-  },
-  recentIp: {
-    fontSize: 10,
-    color: tokens.textMuted,
-  },
-  recentConnect: {
-    fontSize: 11,
-    color: tokens.blue,
-    fontWeight: '600',
-  },
-  manualToggleRow: {
-    paddingVertical: 6,
-  },
-  manualToggleText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: tokens.blue,
-  },
-  manualCard: {
-    backgroundColor: isDark ? '#323236' : tokens.cardElevated,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 8,
-  },
-  inputLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: tokens.textMuted,
-    marginBottom: 4,
-    letterSpacing: 0.8,
-  },
-  input: {
-    backgroundColor: isDark ? '#1e1e20' : tokens.bgSurface,
-    borderWidth: 1,
-    borderColor: tokens.borderLight,
-    borderRadius: 8,
-    color: tokens.textWhite,
-    fontSize: 13,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginBottom: 10,
-  },
-  portRow: {
-    flexDirection: 'row',
-  },
-  manualConnectBtn: {
-    backgroundColor: '#2563eb',
-    borderRadius: 8,
-    paddingVertical: 10,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  manualConnectBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  websitePromptCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.1)' : 'rgba(37, 99, 235, 0.08)',
-    borderWidth: 1,
-    borderColor: isDark ? 'rgba(59, 130, 246, 0.3)' : 'rgba(37, 99, 235, 0.25)',
-    borderRadius: 14,
-    padding: 12,
-    marginTop: 4,
-    marginBottom: 8,
-  },
-  websitePromptTitle: {
-    color: tokens.textWhite,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  websitePromptSub: {
-    color: tokens.textSecondary,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  websitePromptBtn: {
-    backgroundColor: '#2563eb',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  websitePromptBtnText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  });
+const createStyles = (isDark: boolean) => {
+  const surface = isDark ? '#121215' : '#ffffff';
+  const tile = isDark ? '#1b1b20' : '#f4f4f5';
+  const border = isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(24, 24, 27, 0.10)';
+  const borderStrong = isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(24, 24, 27, 0.18)';
+  const textPrimary = isDark ? '#f8fafc' : '#18181b';
+  const textSecondary = isDark ? '#a1a1aa' : '#52525b';
+  const pillBg = isDark ? '#ffffff' : '#18181b';
+  const pillFg = isDark ? '#111114' : '#ffffff';
 
+  return StyleSheet.create({
+    overlay: {
+      flex: 1,
+      justifyContent: 'flex-end',
+      backgroundColor: isDark ? 'rgba(7, 8, 12, 0.75)' : 'rgba(24, 24, 27, 0.42)',
+    },
+    backdropTouch: {
+      flex: 1,
+    },
+    sheet: {
+      backgroundColor: surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      borderTopWidth: 1,
+      borderColor: borderStrong,
+      paddingHorizontal: 20,
+      paddingBottom: 28,
+      maxHeight: '84%',
+    },
+    dragHandle: {
+      width: 38,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: borderStrong,
+      alignSelf: 'center',
+      marginTop: 10,
+      marginBottom: 14,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    sheetTitle: {
+      fontSize: 19,
+      fontWeight: '700',
+      color: textPrimary,
+      letterSpacing: -0.3,
+    },
+    sheetSubtitle: {
+      fontSize: 12,
+      color: textSecondary,
+      marginTop: 2,
+    },
+    headerRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    rescanBtn: {
+      height: 32,
+      paddingHorizontal: 13,
+      borderRadius: 999,
+      backgroundColor: tile,
+      borderWidth: 1,
+      borderColor: borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: 72,
+    },
+    rescanBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: textPrimary,
+    },
+    closeBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: tile,
+      borderWidth: 1,
+      borderColor: border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    closeBtnText: {
+      color: textPrimary,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    body: {
+      flexGrow: 0,
+    },
+    activeCard: {
+      backgroundColor: tile,
+      borderWidth: 1,
+      borderColor: borderStrong,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 18,
+    },
+    activeHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    activeDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 3.5,
+      backgroundColor: '#22c55e',
+      marginRight: 7,
+    },
+    activeTag: {
+      fontSize: 10.5,
+      fontWeight: '700',
+      color: textSecondary,
+      letterSpacing: 0.9,
+    },
+    activeDetailsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    activeTextCol: {
+      flex: 1,
+      minWidth: 0,
+    },
+    activeName: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: textPrimary,
+    },
+    activeIp: {
+      fontSize: 12,
+      color: textSecondary,
+      fontFamily: 'monospace',
+      marginTop: 2,
+    },
+    disconnectBtn: {
+      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.14)' : 'rgba(239, 68, 68, 0.08)',
+      borderWidth: 1,
+      borderColor: 'rgba(239, 68, 68, 0.35)',
+      paddingHorizontal: 13,
+      height: 34,
+      borderRadius: 999,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    disconnectBtnText: {
+      color: '#ef4444',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    section: {
+      marginBottom: 18,
+    },
+    sectionHeader: {
+      fontSize: 10.5,
+      fontWeight: '700',
+      color: textSecondary,
+      letterSpacing: 0.9,
+      marginBottom: 10,
+    },
+    emptyCard: {
+      backgroundColor: tile,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: border,
+      padding: 16,
+      alignItems: 'center',
+    },
+    emptyText: {
+      fontSize: 13.5,
+      fontWeight: '600',
+      color: textPrimary,
+      marginBottom: 4,
+    },
+    emptySubtext: {
+      fontSize: 12,
+      color: textSecondary,
+      textAlign: 'center',
+      lineHeight: 17,
+    },
+    hostCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: tile,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: border,
+      padding: 12,
+      marginBottom: 8,
+    },
+    hostCardActive: {
+      borderColor: borderStrong,
+    },
+    hostLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flex: 1,
+      minWidth: 0,
+    },
+    hostIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: surface,
+      borderWidth: 1,
+      borderColor: border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 10,
+    },
+    hostTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: textPrimary,
+    },
+    hostSubtitle: {
+      fontSize: 11.5,
+      color: textSecondary,
+      fontFamily: 'monospace',
+      marginTop: 2,
+    },
+    currentBadge: {
+      backgroundColor: pillBg,
+      paddingHorizontal: 11,
+      height: 28,
+      borderRadius: 999,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    currentBadgeText: {
+      color: pillFg,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    switchPill: {
+      backgroundColor: surface,
+      borderWidth: 1,
+      borderColor: borderStrong,
+      paddingHorizontal: 12,
+      height: 30,
+      borderRadius: 999,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    switchPillText: {
+      color: textPrimary,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    recentItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: tile,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: border,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginBottom: 8,
+    },
+    recentLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flex: 1,
+      minWidth: 0,
+    },
+    recentIconBox: {
+      width: 32,
+      height: 32,
+      borderRadius: 8,
+      backgroundColor: surface,
+      borderWidth: 1,
+      borderColor: border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 10,
+    },
+    recentName: {
+      fontSize: 13.5,
+      fontWeight: '600',
+      color: textPrimary,
+    },
+    recentIp: {
+      fontSize: 11.5,
+      color: textSecondary,
+      fontFamily: 'monospace',
+      marginTop: 1,
+    },
+    recentConnectPill: {
+      paddingHorizontal: 12,
+      height: 28,
+      borderRadius: 999,
+      backgroundColor: surface,
+      borderWidth: 1,
+      borderColor: borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    recentConnect: {
+      color: textPrimary,
+      fontSize: 11.5,
+      fontWeight: '600',
+    },
+    manualToggleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: tile,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: border,
+      paddingHorizontal: 14,
+      height: 42,
+    },
+    manualToggleText: {
+      color: textPrimary,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    manualToggleChevron: {
+      color: textSecondary,
+      fontSize: 16,
+      fontWeight: '600',
+    },
+    manualCard: {
+      backgroundColor: tile,
+      borderRadius: 14,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: border,
+      marginTop: 8,
+    },
+    inputLabel: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: textSecondary,
+      letterSpacing: 0.7,
+      marginBottom: 6,
+    },
+    input: {
+      backgroundColor: surface,
+      borderWidth: 1,
+      borderColor: border,
+      borderRadius: 10,
+      color: textPrimary,
+      fontSize: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginBottom: 12,
+      fontFamily: 'monospace',
+    },
+    portRow: {
+      flexDirection: 'row',
+      marginBottom: 4,
+    },
+    manualConnectBtn: {
+      backgroundColor: pillBg,
+      borderRadius: 999,
+      height: 42,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 4,
+    },
+    manualConnectBtnText: {
+      color: pillFg,
+      fontSize: 13.5,
+      fontWeight: '700',
+    },
+    websitePromptCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: tile,
+      borderWidth: 1,
+      borderColor: border,
+      borderRadius: 14,
+      padding: 14,
+      marginBottom: 8,
+    },
+    websitePromptTitle: {
+      color: textPrimary,
+      fontSize: 13,
+      fontWeight: '600',
+      marginBottom: 2,
+    },
+    websitePromptSub: {
+      color: textSecondary,
+      fontSize: 11.5,
+      lineHeight: 16,
+    },
+    websitePromptBtn: {
+      backgroundColor: pillBg,
+      paddingHorizontal: 14,
+      height: 34,
+      borderRadius: 999,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    websitePromptBtnText: {
+      color: pillFg,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+  });
+};
