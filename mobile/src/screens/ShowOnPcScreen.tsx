@@ -159,6 +159,13 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
   };
 
   const vcamAvailable = Boolean(serverMedia?.virtual_cam?.available);
+  const surface = isDark ? '#121215' : '#ffffff';
+  const tile = isDark ? '#1b1b20' : '#f4f4f5';
+  const border = isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(24, 24, 27, 0.10)';
+  const borderStrong = isDark ? 'rgba(255, 255, 255, 0.20)' : 'rgba(24, 24, 27, 0.20)';
+  const pillBg = isDark ? '#ffffff' : '#18181b';
+  const pillFg = isDark ? '#111114' : '#ffffff';
+  const inkPrimary = isDark ? '#f8fafc' : '#18181b';
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#1e1e20' : tokens.bgObsidian }]}>
@@ -171,7 +178,7 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
       >
         {/* Top Header */}
         <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: tokens.textWhite }]}>Show on PC</Text>
+          <Text style={[styles.headerTitle, { color: inkPrimary }]}>Show on PC</Text>
           <Text style={[styles.headerSubtitle, { color: tokens.textSecondary }]}>
             Mirror your phone display or stream HD camera directly to your PC
           </Text>
@@ -182,30 +189,30 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
           style={[
             styles.portalCard,
             {
-              backgroundColor: tokens.cardBase,
-              borderColor: isConnected ? accent.border : tokens.borderSubtle,
+              backgroundColor: surface,
+              borderColor: border,
             },
           ]}
         >
           <View style={styles.portalCardHeader}>
-            <View style={[styles.iconBox, { backgroundColor: accent.bgSoft }]}>
-              <Svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                <Rect x="2" y="3" width="20" height="14" rx="2" stroke={accentColor} strokeWidth="2" />
-                <Path d="M8 21h8M12 17v4" stroke={accentColor} strokeWidth="2" strokeLinecap="round" />
+            <View style={[styles.iconBox, { backgroundColor: tile, borderWidth: 1, borderColor: border }]}>
+              <Svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <Rect x="2" y="3" width="20" height="14" rx="2" stroke={inkPrimary} strokeWidth="1.9" />
+                <Path d="M8 21h8M12 17v4" stroke={inkPrimary} strokeWidth="1.9" strokeLinecap="round" />
               </Svg>
             </View>
             <View style={styles.portalTitleBox}>
-              <Text style={[styles.portalCardTitle, { color: tokens.textWhite }]}>PC Web Receiver</Text>
+              <Text style={[styles.portalCardTitle, { color: inkPrimary }]}>PC Web Receiver</Text>
               <Text style={[styles.portalCardSubtitle, { color: tokens.textSecondary }]}>
-                {isConnected ? `Connected to ${serverName || 'PC'} • Port ${serverPort}` : 'Offline'}
+                {isConnected ? `Connected to ${serverName || 'PC'} · Port ${serverPort}` : 'Offline'}
               </Text>
             </View>
             <TouchableOpacity
               style={[
                 styles.autoOpenPill,
                 {
-                  backgroundColor: autoOpenPc ? accent.bgSoft : tokens.cardElevated,
-                  borderColor: autoOpenPc ? accent.border : tokens.borderSubtle,
+                  backgroundColor: autoOpenPc ? pillBg : tile,
+                  borderColor: autoOpenPc ? pillBg : border,
                 },
               ]}
               onPress={() => {
@@ -214,7 +221,7 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
               }}
               activeOpacity={0.8}
             >
-              <Text style={[styles.autoOpenText, { color: autoOpenPc ? accentColor : tokens.textMuted }]}>
+              <Text style={[styles.autoOpenText, { color: autoOpenPc ? pillFg : tokens.textMuted }]}>
                 {autoOpenPc ? 'Auto-Open PC' : 'Manual Open'}
               </Text>
             </TouchableOpacity>
@@ -272,13 +279,13 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
               style={[
                 styles.shareCompactBtn,
                 !isConnected && styles.btnDisabled,
-                { backgroundColor: accentColor },
+                { backgroundColor: pillBg },
               ]}
               onPress={handleShareUrl}
               disabled={!isConnected}
               activeOpacity={0.8}
             >
-              <Text style={styles.shareBtnText}>Share</Text>
+              <Text style={[styles.shareBtnText, { color: pillFg }]}>Share</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -288,20 +295,20 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
           style={[
             styles.featureCard,
             {
-              backgroundColor: tokens.cardBase,
-              borderColor: mirrorState.active ? accent.border : tokens.borderSubtle,
+              backgroundColor: surface,
+              borderColor: mirrorState.active ? borderStrong : border,
             },
           ]}
         >
           <View style={styles.cardTopRow}>
-            <View style={[styles.featureIcon, { backgroundColor: `${tokens.blue}18` }]}>
-              <Svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                <Rect x="2" y="4" width="20" height="14" rx="2.5" stroke={tokens.blue} strokeWidth="2" />
-                <Path d="M9 18l3-3 3 3" stroke={tokens.blue} strokeWidth="1.8" strokeLinecap="round" />
+            <View style={[styles.featureIcon, { backgroundColor: tile, borderWidth: 1, borderColor: border }]}>
+              <Svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <Rect x="2" y="4" width="20" height="14" rx="2.5" stroke={inkPrimary} strokeWidth="1.9" />
+                <Path d="M9 18l3-3 3 3" stroke={inkPrimary} strokeWidth="1.8" strokeLinecap="round" />
               </Svg>
             </View>
             <View style={styles.cardTitleCol}>
-              <Text style={[styles.featureTitle, { color: tokens.textWhite }]}>Screen Mirroring</Text>
+              <Text style={[styles.featureTitle, { color: inkPrimary }]}>Screen Mirroring</Text>
               <Text style={[styles.featureSubtitle, { color: tokens.textSecondary }]}>
                 Cast phone display to PC monitor over local Wi-Fi
               </Text>
@@ -314,7 +321,9 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                     ? mirrorState.paused
                       ? `${tokens.amber}20`
                       : `${tokens.emerald}22`
-                    : tokens.cardElevated,
+                    : tile,
+                  borderWidth: 1,
+                  borderColor: border,
                 },
               ]}
             >
@@ -333,7 +342,7 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                 {mirrorState.active
                   ? mirrorState.paused
                     ? 'PAUSED'
-                    : `LIVE • ${mirrorState.fps} FPS`
+                    : `LIVE · ${mirrorState.fps} FPS`
                   : 'READY'}
               </Text>
             </View>
@@ -349,8 +358,8 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: selected ? accent.bgSoft : tokens.cardElevated,
-                      borderColor: selected ? accent.border : tokens.borderSubtle,
+                      backgroundColor: selected ? pillBg : tile,
+                      borderColor: selected ? pillBg : border,
                     },
                   ]}
                   disabled={mirrorState.active}
@@ -359,7 +368,7 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                     setMirrorQuality(q);
                   }}
                 >
-                  <Text style={[styles.chipText, { color: selected ? accentColor : tokens.textSecondary }]}>
+                  <Text style={[styles.chipText, { color: selected ? pillFg : tokens.textSecondary }]}>
                     {q === '540p' ? '540p Fast' : q === '720p' ? '720p HD' : '1080p Crisp'}
                   </Text>
                 </TouchableOpacity>
@@ -372,14 +381,14 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
               style={[
                 styles.primaryActionBtn,
                 {
-                  backgroundColor: mirrorState.active ? tokens.crimson : accentColor,
+                  backgroundColor: mirrorState.active ? tokens.crimson : pillBg,
                   flex: 1,
                 },
               ]}
               onPress={handleToggleMirror}
               activeOpacity={0.85}
             >
-              <Text style={styles.primaryActionText}>
+              <Text style={[styles.primaryActionText, { color: mirrorState.active ? '#ffffff' : pillFg }]}>
                 {mirrorState.active ? 'Stop Mirroring' : 'Start Screen Mirroring'}
               </Text>
             </TouchableOpacity>
@@ -389,8 +398,8 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                 style={[
                   styles.pauseBtn,
                   {
-                    backgroundColor: mirrorState.paused ? accent.bgSoft : tokens.cardElevated,
-                    borderColor: mirrorState.paused ? accent.border : tokens.borderSubtle,
+                    backgroundColor: mirrorState.paused ? pillBg : tile,
+                    borderColor: mirrorState.paused ? pillBg : border,
                   },
                 ]}
                 onPress={() => {
@@ -398,7 +407,7 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                   screenMirrorService.setPaused(!mirrorState.paused);
                 }}
               >
-                <Text style={[styles.pauseBtnText, { color: mirrorState.paused ? accentColor : tokens.textWhite }]}>
+                <Text style={[styles.pauseBtnText, { color: mirrorState.paused ? pillFg : inkPrimary }]}>
                   {mirrorState.paused ? 'Resume' : 'Privacy Pause'}
                 </Text>
               </TouchableOpacity>
@@ -411,20 +420,20 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
           style={[
             styles.featureCard,
             {
-              backgroundColor: tokens.cardBase,
-              borderColor: webcamState.active ? accent.border : tokens.borderSubtle,
+              backgroundColor: surface,
+              borderColor: webcamState.active ? borderStrong : border,
             },
           ]}
         >
           <View style={styles.cardTopRow}>
-            <View style={[styles.featureIcon, { backgroundColor: `${tokens.purple}18` }]}>
-              <Svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                <Path d="M23 7l-7 5 7 5V7z" stroke={tokens.purple} strokeWidth="2" strokeLinejoin="round" />
-                <Rect x="1" y="5" width="15" height="14" rx="2" stroke={tokens.purple} strokeWidth="2" />
+            <View style={[styles.featureIcon, { backgroundColor: tile, borderWidth: 1, borderColor: border }]}>
+              <Svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <Path d="M23 7l-7 5 7 5V7z" stroke={inkPrimary} strokeWidth="1.9" strokeLinejoin="round" />
+                <Rect x="1" y="5" width="15" height="14" rx="2" stroke={inkPrimary} strokeWidth="1.9" />
               </Svg>
             </View>
             <View style={styles.cardTitleCol}>
-              <Text style={[styles.featureTitle, { color: tokens.textWhite }]}>HD Phone Webcam</Text>
+              <Text style={[styles.featureTitle, { color: inkPrimary }]}>HD Phone Webcam</Text>
               <Text style={[styles.featureSubtitle, { color: tokens.textSecondary }]}>
                 Wireless camera for Zoom, Teams, Meet & OBS
               </Text>
@@ -433,7 +442,9 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
               style={[
                 styles.statusPill,
                 {
-                  backgroundColor: webcamState.active ? `${tokens.emerald}22` : tokens.cardElevated,
+                  backgroundColor: webcamState.active ? `${tokens.emerald}22` : tile,
+                  borderWidth: 1,
+                  borderColor: border,
                 },
               ]}
             >
@@ -443,7 +454,7 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                   { color: webcamState.active ? tokens.emerald : tokens.textMuted },
                 ]}
               >
-                {webcamState.active ? `LIVE • ${webcamState.fps} FPS` : 'READY'}
+                {webcamState.active ? `LIVE · ${webcamState.fps} FPS` : 'READY'}
               </Text>
             </View>
           </View>
@@ -453,15 +464,15 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
             style={[
               styles.vcamBanner,
               {
-                backgroundColor: vcamAvailable ? `${tokens.emerald}14` : tokens.cardElevated,
-                borderColor: vcamAvailable ? `${tokens.emerald}40` : tokens.borderSubtle,
+                backgroundColor: tile,
+                borderColor: border,
               },
             ]}
           >
             <Text style={[styles.vcamText, { color: vcamAvailable ? tokens.emerald : tokens.textSecondary }]}>
               {vcamAvailable
-                ? `✔ Virtual Camera Ready: ${serverMedia?.virtual_cam?.backend || 'OBS / UnityCapture'}`
-                : 'ℹ Browser Preview Mode — Install OBS Virtual Camera on PC to select in Zoom/Teams'}
+                ? `Virtual Camera Ready: ${serverMedia?.virtual_cam?.backend || 'OBS / UnityCapture'}`
+                : 'Browser Preview Mode — Install OBS Virtual Camera on PC to select in Zoom/Teams'}
             </Text>
           </View>
 
@@ -475,7 +486,7 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                   onPress={() => setBatteryDim(false)}
                   activeOpacity={1}
                 >
-                  <Text style={styles.dimText}>Webcam Streaming (Battery Saver Dim) • Tap to Wake</Text>
+                  <Text style={styles.dimText}>Webcam Streaming (Battery Saver Dim) · Tap to Wake</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -491,8 +502,8 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: selected ? accent.bgSoft : tokens.cardElevated,
-                      borderColor: selected ? accent.border : tokens.borderSubtle,
+                      backgroundColor: selected ? pillBg : tile,
+                      borderColor: selected ? pillBg : border,
                     },
                   ]}
                   disabled={webcamState.active}
@@ -501,7 +512,7 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                     setWebcamRes(res);
                   }}
                 >
-                  <Text style={[styles.chipText, { color: selected ? accentColor : tokens.textSecondary }]}>
+                  <Text style={[styles.chipText, { color: selected ? pillFg : tokens.textSecondary }]}>
                     {res === '720p' ? '720p HD (Fast)' : '1080p Full HD'}
                   </Text>
                 </TouchableOpacity>
@@ -513,14 +524,14 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
           {webcamState.active && (
             <View style={styles.chipRow}>
               <TouchableOpacity
-                style={[styles.chip, { backgroundColor: tokens.cardElevated, borderColor: tokens.borderSubtle }]}
+                style={[styles.chip, { backgroundColor: tile, borderColor: border }]}
                 onPress={() => {
                   hapticsService.light();
                   webcamService.switchCamera();
                 }}
               >
-                <Text style={[styles.chipText, { color: tokens.textWhite }]}>
-                  🔄 {webcamState.facing === 'front' ? 'Front' : 'Back'}
+                <Text style={[styles.chipText, { color: inkPrimary }]}>
+                  {webcamState.facing === 'front' ? 'Front Cam' : 'Back Cam'}
                 </Text>
               </TouchableOpacity>
 
@@ -529,8 +540,8 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: webcamState.torch ? accent.bgSoft : tokens.cardElevated,
-                      borderColor: webcamState.torch ? accent.border : tokens.borderSubtle,
+                      backgroundColor: webcamState.torch ? pillBg : tile,
+                      borderColor: webcamState.torch ? pillBg : border,
                     },
                   ]}
                   onPress={() => {
@@ -538,8 +549,8 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                     webcamService.setTorch(!webcamState.torch);
                   }}
                 >
-                  <Text style={[styles.chipText, { color: webcamState.torch ? accentColor : tokens.textWhite }]}>
-                    🔦 Torch
+                  <Text style={[styles.chipText, { color: webcamState.torch ? pillFg : inkPrimary }]}>
+                    Torch
                   </Text>
                 </TouchableOpacity>
               )}
@@ -548,8 +559,8 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                 style={[
                   styles.chip,
                   {
-                    backgroundColor: batteryDim ? accent.bgSoft : tokens.cardElevated,
-                    borderColor: batteryDim ? accent.border : tokens.borderSubtle,
+                    backgroundColor: batteryDim ? pillBg : tile,
+                    borderColor: batteryDim ? pillBg : border,
                   },
                 ]}
                 onPress={() => {
@@ -557,8 +568,8 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
                   setBatteryDim(!batteryDim);
                 }}
               >
-                <Text style={[styles.chipText, { color: batteryDim ? accentColor : tokens.textWhite }]}>
-                  🌙 Dim
+                <Text style={[styles.chipText, { color: batteryDim ? pillFg : inkPrimary }]}>
+                  Dim
                 </Text>
               </TouchableOpacity>
             </View>
@@ -567,12 +578,12 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
           <TouchableOpacity
             style={[
               styles.primaryActionBtn,
-              { backgroundColor: webcamState.active ? tokens.crimson : accentColor },
+              { backgroundColor: webcamState.active ? tokens.crimson : pillBg },
             ]}
             onPress={handleToggleWebcam}
             activeOpacity={0.85}
           >
-            <Text style={styles.primaryActionText}>
+            <Text style={[styles.primaryActionText, { color: webcamState.active ? '#ffffff' : pillFg }]}>
               {webcamState.active ? 'Stop HD Webcam' : 'Start HD Phone Webcam'}
             </Text>
           </TouchableOpacity>
@@ -583,12 +594,15 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
           style={[
             styles.noticeBox,
             {
-              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.03)',
-              borderColor: tokens.borderSubtle,
+              backgroundColor: surface,
+              borderColor: border,
             },
           ]}
         >
-          <Text style={styles.noticeIcon}>🔒</Text>
+          <Svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <Rect x="5" y="11" width="14" height="10" rx="2" stroke={tokens.textSecondary} strokeWidth="1.8" />
+            <Path d="M8 11V7a4 4 0 0 1 8 0v4" stroke={tokens.textSecondary} strokeWidth="1.8" strokeLinecap="round" />
+          </Svg>
           <Text style={[styles.noticeText, { color: tokens.textSecondary }]}>
             Streamed completely offline over your local Wi-Fi or Windows Mobile Hotspot. Zero cloud upload.
           </Text>
