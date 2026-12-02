@@ -21,6 +21,7 @@ import time
 import ctypes
 import webbrowser
 import json
+import io
 import urllib.request
 import urllib.parse
 
@@ -619,7 +620,7 @@ class ControlDashboard:
 
         tk.Button(
             quick_strip,
-            text="🖥 Screen Mirror ↗",
+            text="🖥 Native Mirror",
             bg=THEME["card_alt"],
             fg=THEME["text"],
             font=("Segoe UI", 8, "bold"),
@@ -627,12 +628,12 @@ class ControlDashboard:
             padx=10,
             pady=6,
             cursor="hand2",
-            command=lambda: webbrowser.open(f"http://127.0.0.1:{self.port}/mirror"),
+            command=lambda: self.open_native_viewer("mirror"),
         ).pack(side="left", expand=True, fill="x", padx=(0, 4))
 
         tk.Button(
             quick_strip,
-            text="📷 Webcam Feed ↗",
+            text="📷 Native Webcam",
             bg=THEME["card_alt"],
             fg=THEME["text"],
             font=("Segoe UI", 8, "bold"),
@@ -640,7 +641,7 @@ class ControlDashboard:
             padx=10,
             pady=6,
             cursor="hand2",
-            command=lambda: webbrowser.open(f"http://127.0.0.1:{self.port}/webcam"),
+            command=lambda: self.open_native_viewer("webcam"),
         ).pack(side="left", expand=True, fill="x", padx=4)
 
         tk.Button(
@@ -800,9 +801,12 @@ class ControlDashboard:
             font=("Segoe UI", 8),
         ).pack(anchor="w", pady=(4, 8))
 
+        mirror_btns = tk.Frame(mirror_card, bg=THEME["card"])
+        mirror_btns.pack(anchor="w")
+
         tk.Button(
-            mirror_card,
-            text="Open Screen Mirror Viewer ↗",
+            mirror_btns,
+            text="Open Native Mirror Window",
             bg=THEME["accent"],
             fg="#ffffff",
             font=("Segoe UI", 9, "bold"),
@@ -810,8 +814,21 @@ class ControlDashboard:
             padx=12,
             pady=6,
             cursor="hand2",
+            command=lambda: self.open_native_viewer("mirror"),
+        ).pack(side="left", padx=(0, 8))
+
+        tk.Button(
+            mirror_btns,
+            text="Browser ↗",
+            bg=THEME["card_alt"],
+            fg=THEME["text"],
+            font=("Segoe UI", 8, "bold"),
+            relief="flat",
+            padx=10,
+            pady=6,
+            cursor="hand2",
             command=lambda: webbrowser.open(f"http://127.0.0.1:{self.port}/mirror"),
-        ).pack(anchor="w")
+        ).pack(side="left")
 
         # HD Phone Webcam Card
         cam_card = tk.Frame(
@@ -843,7 +860,7 @@ class ControlDashboard:
         cam_btns.pack(anchor="w")
         tk.Button(
             cam_btns,
-            text="Open Webcam Viewer ↗",
+            text="Open Native Preview",
             bg=THEME["accent"],
             fg="#ffffff",
             font=("Segoe UI", 9, "bold"),
@@ -851,8 +868,21 @@ class ControlDashboard:
             padx=12,
             pady=6,
             cursor="hand2",
-            command=lambda: webbrowser.open(f"http://127.0.0.1:{self.port}/webcam"),
-        ).pack(side="left", padx=(0, 8))
+            command=lambda: self.open_native_viewer("webcam"),
+        ).pack(side="left", padx=(0, 6))
+
+        tk.Button(
+            cam_btns,
+            text="Re-Check Driver",
+            bg=THEME["card_alt"],
+            fg=THEME["text"],
+            font=("Segoe UI", 8, "bold"),
+            relief="flat",
+            padx=10,
+            pady=6,
+            cursor="hand2",
+            command=self.reprobe_virtual_cam,
+        ).pack(side="left", padx=(0, 6))
 
         tk.Button(
             cam_btns,
@@ -1193,6 +1223,146 @@ class ControlDashboard:
             content = self.log_text.get("1.0", tk.END)
             self.root.clipboard_clear()
             self.root.clipboard_append(content)
+
+    def reprobe_virtual_cam(self):
+        def _worker():
+            try:
+                req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/media/probe_vcam")
+                with urllib.request.urlopen(req, timeout=3.0) as resp:
+                    vcam = json.loads(resp.read().decode("utf-8"))
+                def _ui():
+                    if hasattr(self, "lbl_vcam_driver"):
+                        if vcam.get("available"):
+                            self.lbl_vcam_driver.configure(
+                                text=f"✔ Virtual Camera Ready: {vcam.get('backend') or 'OBS Virtual Camera'} (Select in Zoom/Teams/Meet)",
+                                fg=THEME["emerald"],
+                            )
+                        else:
+                            err = vcam.get("error") or "No Virtual Camera driver detected"
+                            self.lbl_vcam_driver.configure(
+                                text=f"ℹ {err} — Install OBS Studio (includes OBS Virtual Camera)",
+                                fg=THEME["muted"],
+                            )
+                self.root.after(0, _ui)
+            except Exception:
+                pass
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def open_native_viewer(self, channel: str):
+        if not hasattr(self, "_native_viewers"):
+            self._native_viewers = {}
+
+        existing = self._native_viewers.get(channel)
+        if existing and existing["win"].winfo_exists():
+            existing["win"].deiconify()
+            existing["win"].lift()
+            return
+
+        title = "Remote Trackpad — Screen Mirror" if channel == "mirror" else "Remote Trackpad — HD Phone Webcam"
+        win = tk.Toplevel(self.root)
+        win.title(title)
+        win.geometry("900x620")
+        win.configure(bg="#090a0f")
+
+        state = {"running": True, "fullscreen": False, "topmost": False, "photo": None, "win": win}
+        self._native_viewers[channel] = state
+
+        topbar = tk.Frame(win, bg="#121215", padx=12, pady=8)
+        topbar.pack(fill="x")
+
+        lbl_info = tk.Label(
+            topbar,
+            text="Waiting for phone stream..." if channel == "mirror" else "Waiting for HD webcam stream...",
+            fg="#a1a1aa",
+            bg="#121215",
+            font=("Segoe UI", 9, "bold"),
+        )
+        lbl_info.pack(side="left")
+
+        def toggle_topmost():
+            state["topmost"] = not state["topmost"]
+            win.attributes("-topmost", state["topmost"])
+            btn_pin.configure(text="Pinned ✓" if state["topmost"] else "Pin Top")
+
+        def toggle_full(_e=None):
+            state["fullscreen"] = not state["fullscreen"]
+            win.attributes("-fullscreen", state["fullscreen"])
+            btn_full.configure(text="Exit Full" if state["fullscreen"] else "Fullscreen")
+
+        btn_full = tk.Button(
+            topbar, text="Fullscreen", bg="#1b1b20", fg="#f8fafc",
+            font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4,
+            cursor="hand2", command=toggle_full,
+        )
+        btn_full.pack(side="right", padx=(6, 0))
+
+        btn_pin = tk.Button(
+            topbar, text="Pin Top", bg="#1b1b20", fg="#f8fafc",
+            font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4,
+            cursor="hand2", command=toggle_topmost,
+        )
+        btn_pin.pack(side="right")
+
+        win.bind("<F11>", toggle_full)
+        win.bind("<Escape>", lambda _e: state["fullscreen"] and toggle_full())
+
+        stage = tk.Label(win, bg="#07080c", text="Start streaming from Show on PC on your phone", fg="#71717a", font=("Segoe UI", 11))
+        stage.pack(fill="both", expand=True)
+
+        def on_close():
+            state["running"] = False
+            self._native_viewers.pop(channel, None)
+            win.destroy()
+
+        win.protocol("WM_DELETE_WINDOW", on_close)
+
+        def stream_loop():
+            url = f"http://127.0.0.1:{self.port}/stream/{channel}.mjpg"
+            while state["running"]:
+                try:
+                    with urllib.request.urlopen(url, timeout=5.0) as resp:
+                        buf = bytearray()
+                        while state["running"]:
+                            chunk = resp.read(16384)
+                            if not chunk:
+                                break
+                            buf.extend(chunk)
+                            soi = buf.find(b"\xff\xd8")
+                            if soi == -1:
+                                if len(buf) > 131072:
+                                    buf.clear()
+                                continue
+                            eoi = buf.find(b"\xff\xd9", soi + 2)
+                            if eoi == -1:
+                                continue
+                            jpg = bytes(buf[soi : eoi + 2])
+                            del buf[: eoi + 2]
+
+                            try:
+                                img = Image.open(io.BytesIO(jpg)).convert("RGB")
+                                sw, sh = img.size
+                                ww = max(320, stage.winfo_width())
+                                wh = max(240, stage.winfo_height())
+                                scale = min(ww / max(1, sw), wh / max(1, sh))
+                                nw, nh = max(2, int(sw * scale)), max(2, int(sh * scale))
+                                img = img.resize((nw, nh), Image.Resampling.BILINEAR)
+
+                                def _paint(pil_img=img, w_src=sw, h_src=sh):
+                                    if not state["running"] or not win.winfo_exists():
+                                        return
+                                    photo = ImageTk.PhotoImage(pil_img)
+                                    state["photo"] = photo
+                                    stage.configure(image=photo, text="")
+                                    lbl_info.configure(text=f"LIVE · {w_src}×{h_src}", fg="#10b981")
+
+                                self.root.after(0, _paint)
+                            except Exception:
+                                pass
+                except Exception:
+                    if state["running"]:
+                        time.sleep(0.6)
+
+        threading.Thread(target=stream_loop, daemon=True).start()
 
     # ----------------- Bottom Action Bar ----------------- #
     def create_bottom_bar(self):

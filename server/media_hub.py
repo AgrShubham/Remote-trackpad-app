@@ -95,40 +95,62 @@ class VirtualCamFeeder:
             self._available = False
             self._backend = None
             self._error = "pyvirtualcam or numpy not installed"
-            return
+            return False
 
         try:
-            with pyvirtualcam.Camera(width=640, height=480, fps=30) as cam:
+            with pyvirtualcam.Camera(width=1280, height=720, fps=30) as cam:
                 self._backend = cam.device
                 self._available = True
                 self._error = None
+                return True
         except Exception as exc:
             self._available = False
             self._backend = None
             self._error = str(exc)
+            return False
+
+    @staticmethod
+    def _fit_to_16_9(img: Image.Image, target_w: int, target_h: int) -> Image.Image:
+        """Aspect-fit any portrait or landscape phone frame cleanly into standard 16:9 Virtual Cam dimensions."""
+        src_w, src_h = img.size
+        if src_w == target_w and src_h == target_h:
+            return img
+        scale = min(target_w / max(1, src_w), target_h / max(1, src_h))
+        fit_w = max(2, int(round(src_w * scale)))
+        fit_h = max(2, int(round(src_h * scale)))
+        resized = img.resize((fit_w, fit_h), Image.Resampling.BILINEAR)
+        canvas = Image.new("RGB", (target_w, target_h), (0, 0, 0))
+        canvas.paste(resized, ((target_w - fit_w) // 2, (target_h - fit_h) // 2))
+        return canvas
 
     def send_jpeg(self, jpeg_bytes: bytes):
         if pyvirtualcam is None or np is None:
             return
         try:
             img = Image.open(io.BytesIO(jpeg_bytes)).convert("RGB")
-            w, h = img.size
-            arr = np.asarray(img, dtype=np.uint8)
+            src_w, src_h = img.size
+            # Standardize to 1080p or 720p 16:9 so Zoom / Teams / Meet / Discord always accept the feed
+            if src_w >= 1600 or src_h >= 1600:
+                target_w, target_h = 1920, 1080
+            else:
+                target_w, target_h = 1280, 720
+            fitted = self._fit_to_16_9(img, target_w, target_h)
+            arr = np.asarray(fitted, dtype=np.uint8)
         except Exception:
             return
 
         with self._lock:
             try:
-                if self._cam is None or self._width != w or self._height != h:
+                if self._cam is None or self._width != target_w or self._height != target_h:
                     self._close_locked()
                     self._cam = pyvirtualcam.Camera(
-                        width=w,
-                        height=h,
+                        width=target_w,
+                        height=target_h,
                         fps=30,
                         fmt=pyvirtualcam.PixelFormat.RGB,
                     )
-                    self._width = w
-                    self._height = h
+                    self._width = target_w
+                    self._height = target_h
                     self._backend = self._cam.device
                     self._available = True
                     self._error = None

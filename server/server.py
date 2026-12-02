@@ -159,6 +159,12 @@ def mjpeg_stream(channel_name):
 def api_media_status():
     return jsonify(media_hub.get_status())
 
+
+@app.route("/api/media/probe_vcam", methods=["POST", "GET"])
+def api_probe_vcam():
+    media_hub.virtual_cam.probe_backend()
+    return jsonify(media_hub.virtual_cam.get_status())
+
 @app.route("/api/status", methods=["GET"])
 def api_status():
     global packet_stats
