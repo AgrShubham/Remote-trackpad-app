@@ -879,20 +879,39 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
             </TouchableOpacity>
           )}
 
-          {(['Y', 'X', 'B', 'A'] as const).map((btn) =>
-            wrapMovable(
-              btn,
-              <TouchableOpacity
-                style={matteBtnStyle(btn, abxyBtn)}
-                onPressIn={() => pressBoundIn(btn)}
-                onPressOut={() => pressBoundOut(btn)}
-                activeOpacity={1}
-              >
-                <Text style={[styles.matteLabel, { color: activeIds[btn] ? '#fff' : palette.padText }]}>
-                  {getButtonText(btn)}
-                </Text>
-              </TouchableOpacity>
-            )
+          {wrapMovable(
+            'ABXY',
+            (() => {
+              const abxyW = Math.round(abxyBtn * 2.8);
+              const abxyH = Math.round(abxyBtn * 2.5);
+              const cxDiamond = (abxyW - abxyBtn) / 2;
+              const offsets: Record<'Y' | 'X' | 'B' | 'A', { left: number; top: number }> = {
+                Y: { left: cxDiamond, top: 0 },
+                X: { left: 0, top: Math.round(abxyBtn * 0.75) },
+                B: { left: abxyW - abxyBtn, top: Math.round(abxyBtn * 0.75) },
+                A: { left: cxDiamond, top: abxyH - abxyBtn },
+              };
+              return (
+                <View style={{ width: abxyW, height: abxyH, position: 'relative' }}>
+                  {(['Y', 'X', 'B', 'A'] as const).map((btn) => (
+                    <TouchableOpacity
+                      key={btn}
+                      style={[
+                        matteBtnStyle(btn, abxyBtn),
+                        { position: 'absolute', left: offsets[btn].left, top: offsets[btn].top },
+                      ]}
+                      onPressIn={() => pressBoundIn(btn)}
+                      onPressOut={() => pressBoundOut(btn)}
+                      activeOpacity={1}
+                    >
+                      <Text style={[styles.matteLabel, { color: activeIds[btn] ? '#fff' : palette.padText }]}>
+                        {getButtonText(btn)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              );
+            })()
           )}
 
           {wrapMovable(

@@ -43,10 +43,11 @@ export function getDefaultGamepadLayout(
     const yStick = h - stickSize - 10;
     const rX = w - abxyBtn * 2.5 - 12;
 
+    const abxyW = Math.round(abxyBtn * 2.8);
+    const abxyH = Math.round(abxyBtn * 2.5);
+
     if (subPage === 1) {
       // Symmetric PlayStation-style Layout
-      const abxyY = h - abxyBtn * 2.5 - 10;
-      const abxyCx = w - abxyBtn * 1.45 - 12;
       return {
         DPAD: p(14, 14, dpadSize, dpadSize),
         LS_CLICK: p(8, h - 48, 38, 38),
@@ -57,17 +58,12 @@ export function getDefaultGamepadLayout(
         RT: p(isLand ? cx + 100 : w - 120, isLand ? h - 60 : h * 0.43, 52, 52),
         RS_STICK: p(w - stickSize - 54, 10, stickSize, stickSize),
         RS_CLICK: p(w - 46, 14, 38, 38),
-        Y: p(abxyCx, abxyY, abxyBtn, abxyBtn),
-        X: p(abxyCx - abxyBtn * 0.9, abxyY + abxyBtn * 0.75, abxyBtn, abxyBtn),
-        B: p(abxyCx + abxyBtn * 0.9, abxyY + abxyBtn * 0.75, abxyBtn, abxyBtn),
-        A: p(abxyCx, abxyY + abxyBtn * 1.5, abxyBtn, abxyBtn),
+        ABXY: p(w - abxyW - 12, h - abxyH - 10, abxyW, abxyH),
         ...centerControls,
       };
     }
 
     // Page 0: Classic Asymmetric Xbox Layout
-    const abxyY = isLand ? cy - abxyBtn * 1.25 : h * 0.25;
-    const abxyCx = w - abxyBtn * 1.5 - 14;
     return {
       LT: p(10, 8, 54, 54),
       LB: p(72, 24, 44, 44),
@@ -76,10 +72,7 @@ export function getDefaultGamepadLayout(
       LS_STICK: p(52, yStick, stickSize, stickSize),
       RB: p(w - 120, 24, 44, 44),
       RT: p(w - 64, 8, 54, 54),
-      Y: p(abxyCx, abxyY, abxyBtn, abxyBtn),
-      X: p(abxyCx - abxyBtn * 0.9, abxyY + abxyBtn * 0.75, abxyBtn, abxyBtn),
-      B: p(abxyCx + abxyBtn * 0.9, abxyY + abxyBtn * 0.75, abxyBtn, abxyBtn),
-      A: p(abxyCx, abxyY + abxyBtn * 1.5, abxyBtn, abxyBtn),
+      ABXY: p(w - abxyW - 14, isLand ? cy - abxyH / 2 : h * 0.25, abxyW, abxyH),
       RS_STICK: p(Math.min(rX, w - stickSize - 52), yStick, stickSize, stickSize),
       RS_CLICK: p(w - 46, h - 48, 38, 38),
       ...centerControls,
