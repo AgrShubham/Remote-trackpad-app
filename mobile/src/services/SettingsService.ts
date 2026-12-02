@@ -26,6 +26,7 @@ export interface AppSettings {
   tapAndDrag: boolean;
   showMouseButtons: boolean;
   swapMouseButtons: boolean;
+  mouseSoundEnabled: boolean;
   // Keyboard & Gboard
   keyboardPreviewBubbles: boolean;
   keyboardSoundEnabled: boolean;
@@ -60,6 +61,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   tapAndDrag: true,
   showMouseButtons: true,
   swapMouseButtons: false,
+  mouseSoundEnabled: true,
   keyboardPreviewBubbles: true,
   keyboardSoundEnabled: true,
   keyboardShowNumberRow: true,

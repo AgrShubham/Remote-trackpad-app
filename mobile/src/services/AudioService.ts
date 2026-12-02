@@ -1,4 +1,5 @@
 import Sound from 'react-native-sound';
+import { settingsService } from './SettingsService';
 
 Sound.setCategory('Ambient', true);
 
@@ -78,7 +79,7 @@ class AudioService {
   }
 
   public playHapticClick() {
-    if (!this.enabled) return;
+    if (!this.enabled || !settingsService.getSettings().mouseSoundEnabled) return;
     this.poolHaptic?.playInstant();
   }
 }

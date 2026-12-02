@@ -441,6 +441,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </View>
               {renderMonoSwitch(settings.swapMouseButtons)}
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.row, styles.rowBorderTop]}
+              onPress={() => handleToggle('mouseSoundEnabled')}
+              activeOpacity={0.75}
+            >
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle}>Mouse Click Sounds</Text>
+                <Text style={styles.rowSubtitle}>Play click audio on trackpad taps &amp; buttons</Text>
+              </View>
+              {renderMonoSwitch(settings.mouseSoundEnabled)}
+            </TouchableOpacity>
           </View>
 
           <Text style={styles.sectionTitle}>GBOARD KEYBOARD</Text>
@@ -925,6 +937,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </View>
             </View>
           )}
+
+          <TouchableOpacity
+            style={[styles.row, styles.rowBorderTop]}
+            onPress={() => handleToggle('mouseSoundEnabled')}
+            activeOpacity={0.75}
+          >
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Mouse Click Sounds</Text>
+              <Text style={styles.rowSubtitle}>Click audio on trackpad taps &amp; mouse buttons</Text>
+            </View>
+            {renderMonoSwitch(settings.mouseSoundEnabled)}
+          </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.row, styles.rowBorderTop]}
