@@ -116,6 +116,7 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
   const [selectedControlId, setSelectedControlId] = useState<string | null>(null);
   const selectedControlIdRef = useRef<string | null>(null);
   selectedControlIdRef.current = selectedControlId;
+  const [editHudAtBottom, setEditHudAtBottom] = useState(false);
   const resizeTrackRef = useRef<{ x: number; width: number }>({ x: 0, width: 160 });
   const resizeTrackViewRef = useRef<View | null>(null);
 
@@ -1614,40 +1615,9 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
       {/* Unobstructed Background Ambient Touchpad Layer */}
       <View style={StyleSheet.absoluteFill} {...ambientPanResponder.panHandlers} />
 
-      {/* Top Bar (Normal Mode vs Edit Layout Mode) */}
-      {editMode ? (
-        <View style={[styles.editBanner, { backgroundColor: palette.modalBg, borderColor: palette.padBorder }]}>
-          <Text style={[styles.editBannerText, { color: palette.padText }]} numberOfLines={1}>
-            {selectedControlId
-              ? `Editing ${selectedControlId} · Drag to move, use bar below to resize`
-              : 'Tap any control to resize, or drag to reposition'}
-          </Text>
-          <View style={styles.topBarRight}>
-            <TouchableOpacity
-              style={[styles.topPill, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
-              onPress={resetCurrentLayout}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.topPillText, { color: palette.padText }]}>Reset</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.topPill,
-                {
-                  backgroundColor: isDark ? '#ffffff' : '#18181b',
-                  borderColor: isDark ? '#ffffff' : '#18181b',
-                },
-              ]}
-              onPress={saveEditLayout}
-              activeOpacity={0.85}
-            >
-              <Text style={[styles.topPillText, { color: isDark ? '#111114' : '#ffffff' }]}>Save</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      ) : (
-        <View style={[styles.topBar, { justifyContent: 'center' }]} pointerEvents="box-none">
-          {/* Single Unobtrusive Center Hub: Page Dots + Signal + Dedicated Settings Button */}
+      {/* Constant-height Top Bar (keeps stage height identical in Play & Edit modes) */}
+      <View style={[styles.topBar, { justifyContent: 'center' }]} pointerEvents="box-none">
+        {!editMode ? (
           <View
             style={[
               styles.centerControlPill,
@@ -1696,37 +1666,80 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
               <Text style={[styles.topPillText, { color: palette.padText }]}>⚙</Text>
             </TouchableOpacity>
           </View>
-        </View>
-      )}
+        ) : (
+          <View style={styles.topBarSpacer} />
+        )}
+      </View>
 
-      {/* Main Freeform Stage */}
+      {/* Main Freeform Stage (never shrinks during Edit Mode) */}
       <View style={styles.stage} pointerEvents="box-none" onLayout={handleStageLayout}>
         {renderControls()}
       </View>
 
-      {/* Bottom Resize Bar (Shown in Edit Mode when a control is selected) */}
+      {/* Single Compact Floating Edit & Resize HUD (non-intrusive, top-center or bottom-center) */}
       {editMode && (
         <View
           style={[
-            styles.resizeBar,
-            { backgroundColor: palette.modalBg, borderColor: palette.padBorder },
+            styles.floatingEditHud,
+            editHudAtBottom ? { bottom: 10 } : { top: 6 },
+            {
+              backgroundColor: isDark ? 'rgba(18, 18, 21, 0.94)' : 'rgba(255, 255, 255, 0.95)',
+              borderColor: palette.padBorder,
+            },
           ]}
         >
-          {selectedControlId ? (
+          <View style={styles.floatingHudTop}>
+            <Text style={[styles.editBannerText, { color: palette.padText }]} numberOfLines={1}>
+              {selectedControlId
+                ? `${selectedControlId} · ${Math.round((activeLayout[selectedControlId]?.scale ?? 1) * 100)}%`
+                : 'Tap any control to resize · Drag to move'}
+            </Text>
+
+            <View style={styles.topBarRight}>
+              <TouchableOpacity
+                style={[styles.hudIconPill, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                onPress={() => {
+                  hapticsService.light();
+                  setEditHudAtBottom((v) => !v);
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.topPillText, { color: palette.padText }]}>
+                  {editHudAtBottom ? '↑' : '↓'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.topPill, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
+                onPress={resetCurrentLayout}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.topPillText, { color: palette.padText }]}>Reset</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.topPill,
+                  {
+                    backgroundColor: isDark ? '#ffffff' : '#18181b',
+                    borderColor: isDark ? '#ffffff' : '#18181b',
+                  },
+                ]}
+                onPress={saveEditLayout}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.topPillText, { color: isDark ? '#111114' : '#ffffff' }]}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {selectedControlId && (
             (() => {
               const curScale = activeLayout[selectedControlId]?.scale ?? 1;
-              const pct = Math.round(curScale * 100);
               const ratio = Math.max(0, Math.min(1, (curScale - 0.65) / (1.5 - 0.65)));
               const strongInk = isDark ? '#ffffff' : '#18181b';
               return (
-                <>
-                  <View style={styles.resizeIdBadge}>
-                    <Text style={[styles.resizeIdText, { color: palette.padText }]} numberOfLines={1}>
-                      {selectedControlId}
-                    </Text>
-                    <Text style={[styles.resizePctText, { color: palette.mutedText }]}>{pct}%</Text>
-                  </View>
-
+                <View style={styles.floatingHudResizeRow}>
                   <TouchableOpacity
                     style={[styles.resizeStepBtn, { backgroundColor: palette.tileBg, borderColor: palette.padBorder }]}
                     onPress={() => {
@@ -1776,13 +1789,9 @@ export const GamepadScreen: React.FC<GamepadScreenProps> = ({
                   >
                     <Text style={[styles.resizeResetText, { color: palette.padText }]}>100%</Text>
                   </TouchableOpacity>
-                </>
+                </View>
               );
             })()
-          ) : (
-            <Text style={[styles.resizeHintText, { color: palette.mutedText }]}>
-              Tap any button or stick above to resize it
-            </Text>
           )}
         </View>
       )}
@@ -2364,16 +2373,44 @@ const styles = StyleSheet.create({
     zIndex: 30,
     marginBottom: 4,
   },
-  editBanner: {
+  topBarSpacer: {
+    height: 26,
+  },
+  floatingEditHud: {
+    position: 'absolute',
+    alignSelf: 'center',
+    width: '92%',
+    maxWidth: 410,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 8,
+    zIndex: 60,
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+  },
+  floatingHudTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    zIndex: 30,
-    marginBottom: 4,
+    gap: 8,
+  },
+  floatingHudResizeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  hudIconPill: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   editBannerText: {
     fontSize: 12,
