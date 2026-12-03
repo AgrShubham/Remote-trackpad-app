@@ -222,7 +222,13 @@ def set_auto_start(enabled: bool):
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REG_RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
                 if enabled:
-                    cmd = f'"{APP_EXE_PATH}"'
+                    if getattr(sys, "frozen", False):
+                        cmd = f'"{APP_EXE_PATH}" --tray'
+                    else:
+                        py_dir = os.path.dirname(sys.executable)
+                        pythonw = os.path.join(py_dir, "pythonw.exe")
+                        py_exe = pythonw if os.path.exists(pythonw) else sys.executable
+                        cmd = f'"{py_exe}" "{APP_EXE_PATH}" --tray'
                     winreg.SetValueEx(key, REG_APP_NAME, 0, winreg.REG_SZ, cmd)
                 else:
                     try:
@@ -658,6 +664,52 @@ class ControlDashboard:
             cursor="hand2",
             command=self.share_via_whatsapp,
         ).pack(side="left", expand=True, fill="x", padx=(4, 0))
+
+        # 4. Windows Startup Toggle Card
+        startup_card = tk.Frame(
+            self.tab_overview,
+            bg=THEME["card"],
+            padx=12,
+            pady=10,
+            highlightthickness=1,
+            highlightbackground=THEME["border"],
+        )
+        startup_card.pack(fill="x", pady=(10, 0))
+
+        startup_info = tk.Frame(startup_card, bg=THEME["card"])
+        startup_info.pack(side="left", fill="x", expand=True)
+
+        tk.Label(
+            startup_info,
+            text="Auto-Start on Windows Startup",
+            fg=THEME["text"],
+            bg=THEME["card"],
+            font=("Segoe UI", 9, "bold"),
+        ).pack(anchor="w")
+
+        self.lbl_autostart_overview_status = tk.Label(
+            startup_info,
+            text="",
+            fg=THEME["muted"],
+            bg=THEME["card"],
+            font=("Segoe UI", 8),
+        )
+        self.lbl_autostart_overview_status.pack(anchor="w", pady=(1, 0))
+
+        self.btn_autostart_overview = tk.Button(
+            startup_card,
+            text="Enable",
+            bg=THEME["pill_bg"],
+            fg=THEME["pill_fg"],
+            font=("Segoe UI", 8, "bold"),
+            relief="flat",
+            padx=14,
+            pady=5,
+            cursor="hand2",
+            command=self.toggle_autostart_button,
+        )
+        self.btn_autostart_overview.pack(side="right", padx=(10, 0))
+        self.refresh_autostart_ui()
 
     def render_qr(self, ip):
         pair_url = f"http://{ip}:{self.port}"
@@ -1118,19 +1170,43 @@ class ControlDashboard:
         )
         settings_box.pack(fill="x", pady=(0, 8))
 
-        self.auto_start_var = tk.BooleanVar(value=is_auto_start_enabled())
-        tk.Checkbutton(
-            settings_box,
+        startup_row = tk.Frame(settings_box, bg=THEME["card"])
+        startup_row.pack(fill="x")
+
+        startup_text_col = tk.Frame(startup_row, bg=THEME["card"])
+        startup_text_col.pack(side="left", fill="x", expand=True)
+
+        tk.Label(
+            startup_text_col,
             text="Start Remote Trackpad Pro Server on Windows Boot",
-            variable=self.auto_start_var,
-            command=self.toggle_autostart,
-            bg=THEME["card"],
             fg=THEME["text"],
-            selectcolor=THEME["card_alt"],
-            activebackground=THEME["card"],
-            activeforeground="#ffffff",
-            font=("Segoe UI", 9),
+            bg=THEME["card"],
+            font=("Segoe UI", 9, "bold"),
         ).pack(anchor="w")
+
+        self.lbl_autostart_network_status = tk.Label(
+            startup_text_col,
+            text="",
+            fg=THEME["muted"],
+            bg=THEME["card"],
+            font=("Segoe UI", 8),
+        )
+        self.lbl_autostart_network_status.pack(anchor="w")
+
+        self.btn_autostart_network = tk.Button(
+            startup_row,
+            text="Enable",
+            bg=THEME["pill_bg"],
+            fg=THEME["pill_fg"],
+            font=("Segoe UI", 8, "bold"),
+            relief="flat",
+            padx=14,
+            pady=5,
+            cursor="hand2",
+            command=self.toggle_autostart_button,
+        )
+        self.btn_autostart_network.pack(side="right", padx=(10, 0))
+        self.refresh_autostart_ui()
 
         tk.Label(
             settings_box,
@@ -1494,12 +1570,47 @@ class ControlDashboard:
         api_post("/api/pause", {"paused": not self.is_paused})
         self.set_pause_ui_state(not self.is_paused)
 
-    def toggle_autostart(self):
-        enabled = self.auto_start_var.get()
-        success = set_auto_start(enabled)
+    def refresh_autostart_ui(self):
+        enabled = is_auto_start_enabled()
+        status_text = (
+            "Enabled · Launches silently in system tray on Windows boot"
+            if enabled
+            else "Disabled · Manual launch only"
+        )
+        btn_text = "Disable" if enabled else "Enable"
+        btn_bg = THEME["card_alt"] if enabled else THEME["pill_bg"]
+        btn_fg = THEME["text"] if enabled else THEME["pill_fg"]
+        btn_active_bg = THEME["border"] if enabled else "#e4e4e7"
+        btn_active_fg = "#ffffff" if enabled else THEME["pill_fg"]
+
+        if hasattr(self, "lbl_autostart_overview_status"):
+            self.lbl_autostart_overview_status.configure(text=status_text)
+        if hasattr(self, "btn_autostart_overview"):
+            self.btn_autostart_overview.configure(
+                text=btn_text,
+                bg=btn_bg,
+                fg=btn_fg,
+                activebackground=btn_active_bg,
+                activeforeground=btn_active_fg,
+            )
+        if hasattr(self, "lbl_autostart_network_status"):
+            self.lbl_autostart_network_status.configure(text=status_text)
+        if hasattr(self, "btn_autostart_network"):
+            self.btn_autostart_network.configure(
+                text=btn_text,
+                bg=btn_bg,
+                fg=btn_fg,
+                activebackground=btn_active_bg,
+                activeforeground=btn_active_fg,
+            )
+
+    def toggle_autostart_button(self):
+        target_state = not is_auto_start_enabled()
+        success = set_auto_start(target_state)
         if not success:
             messagebox.showerror("Error", "Could not update Windows Startup registry.")
-            self.auto_start_var.set(not enabled)
+            return
+        self.refresh_autostart_ui()
 
     def hide(self):
         if self.root:
@@ -1527,6 +1638,11 @@ def on_tray_pause_toggle(icon, item):
 def on_tray_autostart_toggle(icon, item):
     new_state = not is_auto_start_enabled()
     set_auto_start(new_state)
+    if dashboard and dashboard.root:
+        try:
+            dashboard.root.after(0, dashboard.refresh_autostart_ui)
+        except Exception:
+            pass
 
 def on_tray_exit(icon, item):
     global tray_icon
@@ -1587,13 +1703,16 @@ def main():
 
     dashboard = ControlDashboard(lan_ip, port)
 
+    start_minimized = ("--tray" in sys.argv) or ("--minimized" in sys.argv)
+
     if sys.platform == "darwin":
         # macOS: start detached menu bar tray, then run Tkinter on main thread
         setup_system_tray(lan_ip, port)
         dashboard.show()
     else:
-        # Windows: pop up dashboard in thread and run tray loop on main thread
-        threading.Thread(target=dashboard.show, daemon=True).start()
+        # Windows: pop up dashboard in thread (unless started with --tray on boot) and run tray loop on main thread
+        if not start_minimized:
+            threading.Thread(target=dashboard.show, daemon=True).start()
         setup_system_tray(lan_ip, port)
 
 if __name__ == "__main__":
