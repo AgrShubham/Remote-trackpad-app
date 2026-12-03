@@ -293,20 +293,22 @@ OFFICIAL_WEBSITE_URL = "https://remotemousewebsite.vercel.app"
 OFFICIAL_DOWNLOADS_URL = "https://remotemousewebsite.vercel.app/#downloads"
 
 THEME = {
-    "bg": "#16161a",
-    "header": "#1e1e22",
-    "card": "#242429",
-    "card_alt": "#2b2b32",
-    "border": "#36363f",
-    "accent": "#14b8a6",
-    "accent_hover": "#0d9488",
-    "accent_soft": "#183836",
-    "text": "#ececef",
-    "muted": "#9ca3af",
-    "emerald": "#10b981",
+    "bg": "#07080c",
+    "header": "#121215",
+    "card": "#121215",
+    "card_alt": "#1b1b20",
+    "border": "#27272e",
+    "border_strong": "#3f3f46",
+    "pill_bg": "#ffffff",
+    "pill_fg": "#111114",
+    "accent": "#ffffff",
+    "accent_hover": "#e4e4e7",
+    "accent_soft": "#1b1b20",
+    "text": "#f8fafc",
+    "muted": "#a1a1aa",
+    "emerald": "#22c55e",
     "amber": "#f59e0b",
     "crimson": "#ef4444",
-    "whatsapp": "#16a34a",
 }
 
 
@@ -417,10 +419,10 @@ class ControlDashboard:
         tk.Label(
             top_title,
             text=" PC HOST ",
-            fg=THEME["accent"],
-            bg=THEME["accent_soft"],
-            font=("Segoe UI", 8, "bold"),
-            padx=4,
+            fg=THEME["muted"],
+            bg=THEME["card_alt"],
+            font=("Consolas", 8, "bold"),
+            padx=5,
             pady=1,
         ).pack(side="left", padx=(8, 0))
 
@@ -433,7 +435,7 @@ class ControlDashboard:
 
         self.lbl_server_status = tk.Label(
             status_row,
-            text=f"{self.hostname} • Broadcasting on Wi-Fi",
+            text=f"{self.hostname} · Broadcasting on Wi-Fi",
             fg=THEME["muted"],
             bg=THEME["header"],
             font=("Segoe UI", 9),
@@ -442,7 +444,7 @@ class ControlDashboard:
 
         self.btn_master_pause = tk.Button(
             self.header_frame,
-            text="⏸ Pause Inputs",
+            text="Pause Inputs",
             bg=THEME["card_alt"],
             fg=THEME["text"],
             activebackground=THEME["border"],
@@ -491,7 +493,7 @@ class ControlDashboard:
         self.active_tab = tab_id
         for tid, btn in self.tab_buttons.items():
             if tid == tab_id:
-                btn.configure(bg=THEME["accent"], fg="#ffffff")
+                btn.configure(bg=THEME["pill_bg"], fg=THEME["pill_fg"])
             else:
                 btn.configure(bg=THEME["card"], fg=THEME["muted"])
 
@@ -527,18 +529,18 @@ class ControlDashboard:
         stats_frame.pack(fill="x", pady=(0, 10))
 
         self.lbl_telemetry_clients = tk.Label(
-            stats_frame, text="📱 Connected: 0", fg=THEME["emerald"], bg=THEME["card"], font=("Segoe UI", 9, "bold")
+            stats_frame, text="Connected: 0", fg=THEME["text"], bg=THEME["card"], font=("Segoe UI", 9, "bold")
         )
         self.lbl_telemetry_clients.pack(side="left", padx=6)
 
         self.lbl_telemetry_rate = tk.Label(
-            stats_frame, text="⚡ 0 pkts/s", fg=THEME["accent"], bg=THEME["card"], font=("Segoe UI", 9, "bold")
+            stats_frame, text="0 pkts/s", fg=THEME["muted"], bg=THEME["card"], font=("Consolas", 9, "bold")
         )
         self.lbl_telemetry_rate.pack(side="left", padx=10)
 
         tk.Label(
             stats_frame,
-            text="TCP 5000 • UDP 5002 • WS 5003",
+            text="TCP 5000 · UDP 5002 · WS 5003",
             fg=THEME["muted"],
             bg=THEME["card"],
             font=("Consolas", 8),
@@ -581,7 +583,7 @@ class ControlDashboard:
         self.lbl_pairing_url = tk.Label(
             url_row,
             text=f"http://{self.selected_ip}:{self.port}",
-            fg=THEME["accent"],
+            fg=THEME["text"],
             bg=THEME["card"],
             font=("Consolas", 10, "bold"),
             cursor="hand2",
@@ -591,20 +593,20 @@ class ControlDashboard:
 
         tk.Button(
             url_row,
-            text="📋 Copy URL",
+            text="Copy URL",
             bg=THEME["card_alt"],
             fg=THEME["text"],
             activebackground=THEME["border"],
             activeforeground="#ffffff",
             font=("Segoe UI", 8, "bold"),
             relief="flat",
-            padx=9,
+            padx=10,
             pady=4,
             cursor="hand2",
             command=self.copy_ip_to_clipboard,
         ).pack(side="left")
 
-        self.lbl_copy_toast = tk.Label(qr_card, text="", fg=THEME["emerald"], bg=THEME["card"], font=("Segoe UI", 8))
+        self.lbl_copy_toast = tk.Label(qr_card, text="", fg=THEME["muted"], bg=THEME["card"], font=("Segoe UI", 8))
         self.lbl_copy_toast.pack(pady=(2, 0))
 
         # 3. Quick Launch Strip (Show on PC + Share)
@@ -620,7 +622,7 @@ class ControlDashboard:
 
         tk.Button(
             quick_strip,
-            text="🖥 Native Mirror",
+            text="Native Mirror",
             bg=THEME["card_alt"],
             fg=THEME["text"],
             font=("Segoe UI", 8, "bold"),
@@ -633,7 +635,7 @@ class ControlDashboard:
 
         tk.Button(
             quick_strip,
-            text="📷 Native Webcam",
+            text="Native Webcam",
             bg=THEME["card_alt"],
             fg=THEME["text"],
             font=("Segoe UI", 8, "bold"),
@@ -646,9 +648,9 @@ class ControlDashboard:
 
         tk.Button(
             quick_strip,
-            text="💬 Share WhatsApp",
-            bg=THEME["whatsapp"],
-            fg="#ffffff",
+            text="Share WhatsApp",
+            bg=THEME["card_alt"],
+            fg=THEME["text"],
             font=("Segoe UI", 8, "bold"),
             relief="flat",
             padx=10,
@@ -672,7 +674,7 @@ class ControlDashboard:
         pair_url = f"http://{self.selected_ip}:{self.port}"
         self.root.clipboard_clear()
         self.root.clipboard_append(pair_url)
-        self.lbl_copy_toast.configure(text="✔ Copied PC connection URL to clipboard!")
+        self.lbl_copy_toast.configure(text="Copied PC connection URL to clipboard.")
         self.root.after(2500, lambda: self.lbl_copy_toast.configure(text=""))
 
     # ----------------- Tab 2: Connected Devices ----------------- #
@@ -708,7 +710,7 @@ class ControlDashboard:
             empty_box.pack(fill="x", pady=16)
             tk.Label(
                 empty_box,
-                text="📱 No Devices Currently Connected",
+                text="No Devices Currently Connected",
                 fg=THEME["text"],
                 bg=THEME["card"],
                 font=("Segoe UI", 11, "bold"),
@@ -739,17 +741,17 @@ class ControlDashboard:
 
             tk.Label(
                 left,
-                text=f"📱 {c.get('ip', 'Unknown')}",
+                text=c.get("ip", "Unknown"),
                 fg=THEME["text"],
                 bg=THEME["card"],
-                font=("Segoe UI", 10, "bold"),
+                font=("Consolas", 10, "bold"),
             ).pack(anchor="w")
             dur = c.get("connected_seconds", 0)
             mins, secs = divmod(dur, 60)
             time_str = f"{mins}m {secs}s" if mins > 0 else f"{secs}s"
             tk.Label(
                 left,
-                text=f"Connected: {time_str} • Packets: {c.get('packets', 0)}",
+                text=f"Connected: {time_str} · Packets: {c.get('packets', 0)}",
                 fg=THEME["muted"],
                 bg=THEME["card"],
                 font=("Segoe UI", 8),
@@ -757,14 +759,14 @@ class ControlDashboard:
 
             tk.Button(
                 item,
-                text="Disconnect ✖",
-                bg="#3a1d24",
-                fg="#fca5a5",
-                activebackground="#572430",
+                text="Disconnect",
+                bg="#2c161a",
+                fg="#ef4444",
+                activebackground="#451a20",
                 activeforeground="#ffffff",
                 font=("Segoe UI", 8, "bold"),
                 relief="flat",
-                padx=9,
+                padx=10,
                 pady=4,
                 cursor="hand2",
                 command=lambda sid=c.get("sid"): self.kick_client(sid),
@@ -789,16 +791,16 @@ class ControlDashboard:
 
         m_top = tk.Frame(mirror_card, bg=THEME["card"])
         m_top.pack(fill="x")
-        tk.Label(m_top, text="🖥 Screen Mirroring Receiver", fg=THEME["text"], bg=THEME["card"], font=("Segoe UI", 10, "bold")).pack(side="left")
+        tk.Label(m_top, text="Screen Mirroring Receiver", fg=THEME["text"], bg=THEME["card"], font=("Segoe UI", 10, "bold")).pack(side="left")
         self.lbl_mirror_status = tk.Label(m_top, text="Waiting for Phone", fg=THEME["muted"], bg=THEME["card"], font=("Segoe UI", 8, "bold"))
         self.lbl_mirror_status.pack(side="right")
 
         tk.Label(
             mirror_card,
-            text=f"Stream URL: http://{self.selected_ip}:{self.port}/mirror (WebSocket Port 5003)",
+            text=f"Stream URL: http://{self.selected_ip}:{self.port}/mirror (WS Port 5003)",
             fg=THEME["muted"],
             bg=THEME["card"],
-            font=("Segoe UI", 8),
+            font=("Consolas", 8),
         ).pack(anchor="w", pady=(4, 8))
 
         mirror_btns = tk.Frame(mirror_card, bg=THEME["card"])
@@ -807,8 +809,8 @@ class ControlDashboard:
         tk.Button(
             mirror_btns,
             text="Open Native Mirror Window",
-            bg=THEME["accent"],
-            fg="#ffffff",
+            bg=THEME["pill_bg"],
+            fg=THEME["pill_fg"],
             font=("Segoe UI", 9, "bold"),
             relief="flat",
             padx=12,
@@ -843,7 +845,7 @@ class ControlDashboard:
 
         c_top = tk.Frame(cam_card, bg=THEME["card"])
         c_top.pack(fill="x")
-        tk.Label(c_top, text="📷 HD Phone Webcam & Virtual Camera", fg=THEME["text"], bg=THEME["card"], font=("Segoe UI", 10, "bold")).pack(side="left")
+        tk.Label(c_top, text="HD Phone Webcam & Virtual Camera", fg=THEME["text"], bg=THEME["card"], font=("Segoe UI", 10, "bold")).pack(side="left")
         self.lbl_webcam_status = tk.Label(c_top, text="Waiting for Phone", fg=THEME["muted"], bg=THEME["card"], font=("Segoe UI", 8, "bold"))
         self.lbl_webcam_status.pack(side="right")
 
@@ -861,8 +863,8 @@ class ControlDashboard:
         tk.Button(
             cam_btns,
             text="Open Native Preview",
-            bg=THEME["accent"],
-            fg="#ffffff",
+            bg=THEME["pill_bg"],
+            fg=THEME["pill_fg"],
             font=("Segoe UI", 9, "bold"),
             relief="flat",
             padx=12,
@@ -907,7 +909,7 @@ class ControlDashboard:
             highlightbackground=THEME["border"],
         )
         gp_card.pack(fill="x")
-        tk.Label(gp_card, text="🎮 Pro Gamepad & Audio/Input Pipeline", fg=THEME["text"], bg=THEME["card"], font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        tk.Label(gp_card, text="Pro Gamepad & Input Pipeline", fg=THEME["text"], bg=THEME["card"], font=("Segoe UI", 10, "bold")).pack(anchor="w")
         tk.Label(
             gp_card,
             text="Supports Xbox 360 XInput (via ViGEmBus) with automatic keyboard/mouse fallback.",
@@ -929,11 +931,11 @@ class ControlDashboard:
         )
         web_card.pack(fill="x", pady=(0, 10))
 
-        tk.Label(web_card, text="🌐 Official Website & Downloads", fg=THEME["text"], bg=THEME["card"], font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        tk.Label(web_card, text="Official Website & Downloads", fg=THEME["text"], bg=THEME["card"], font=("Segoe UI", 10, "bold")).pack(anchor="w")
         tk.Label(
             web_card,
             text=OFFICIAL_WEBSITE_URL,
-            fg=THEME["accent"],
+            fg=THEME["muted"],
             bg=THEME["card"],
             font=("Consolas", 9, "bold"),
         ).pack(anchor="w", pady=(3, 8))
@@ -944,8 +946,8 @@ class ControlDashboard:
         tk.Button(
             web_btns,
             text="Visit Website ↗",
-            bg=THEME["accent"],
-            fg="#ffffff",
+            bg=THEME["pill_bg"],
+            fg=THEME["pill_fg"],
             font=("Segoe UI", 9, "bold"),
             relief="flat",
             padx=12,
@@ -956,7 +958,7 @@ class ControlDashboard:
 
         tk.Button(
             web_btns,
-            text="📋 Copy Website Link",
+            text="Copy Website Link",
             bg=THEME["card_alt"],
             fg=THEME["text"],
             font=("Segoe UI", 9, "bold"),
@@ -980,7 +982,7 @@ class ControlDashboard:
 
         tk.Label(
             share_qr_card,
-            text="📲 Share App via QR Code",
+            text="Share App via QR Code",
             fg=THEME["text"],
             bg=THEME["card"],
             font=("Segoe UI", 10, "bold"),
@@ -996,7 +998,7 @@ class ControlDashboard:
         qr = qrcode.QRCode(box_size=4, border=2)
         qr.add_data(OFFICIAL_DOWNLOADS_URL)
         qr.make(fit=True)
-        self.share_qr_pil = qr.make_image(fill_color="#16161a", back_color="#ffffff")
+        self.share_qr_pil = qr.make_image(fill_color="#111114", back_color="#ffffff")
         self.share_qr_photo = ImageTk.PhotoImage(self.share_qr_pil)
 
         tk.Label(share_qr_card, image=self.share_qr_photo, bg="#ffffff").pack(pady=4)
@@ -1006,7 +1008,7 @@ class ControlDashboard:
 
         tk.Button(
             qr_actions,
-            text="💾 Save QR as PNG",
+            text="Save QR as PNG",
             bg=THEME["card_alt"],
             fg=THEME["text"],
             font=("Segoe UI", 8, "bold"),
@@ -1019,9 +1021,9 @@ class ControlDashboard:
 
         tk.Button(
             qr_actions,
-            text="💬 Share via WhatsApp",
-            bg=THEME["whatsapp"],
-            fg="#ffffff",
+            text="Share via WhatsApp",
+            bg=THEME["pill_bg"],
+            fg=THEME["pill_fg"],
             font=("Segoe UI", 8, "bold"),
             relief="flat",
             padx=12,
@@ -1032,7 +1034,7 @@ class ControlDashboard:
 
         tk.Button(
             qr_actions,
-            text="📋 Copy Invite",
+            text="Copy Invite",
             bg=THEME["card_alt"],
             fg=THEME["text"],
             font=("Segoe UI", 8, "bold"),
@@ -1043,14 +1045,14 @@ class ControlDashboard:
             command=self.copy_invite_message,
         ).pack(side="left")
 
-        self.lbl_share_toast = tk.Label(share_qr_card, text="", fg=THEME["emerald"], bg=THEME["card"], font=("Segoe UI", 8))
+        self.lbl_share_toast = tk.Label(share_qr_card, text="", fg=THEME["muted"], bg=THEME["card"], font=("Segoe UI", 8))
         self.lbl_share_toast.pack(pady=(4, 0))
 
     def copy_website_url(self):
         self.root.clipboard_clear()
         self.root.clipboard_append(OFFICIAL_WEBSITE_URL)
         if hasattr(self, "lbl_share_toast"):
-            self.lbl_share_toast.configure(text="✔ Website link copied to clipboard!")
+            self.lbl_share_toast.configure(text="Website link copied to clipboard.")
             self.root.after(2500, lambda: self.lbl_share_toast.configure(text=""))
 
     def copy_invite_message(self):
@@ -1062,7 +1064,7 @@ class ControlDashboard:
         self.root.clipboard_clear()
         self.root.clipboard_append(msg)
         if hasattr(self, "lbl_share_toast"):
-            self.lbl_share_toast.configure(text="✔ Invite message copied! Paste anywhere to share.")
+            self.lbl_share_toast.configure(text="Invite message copied. Paste anywhere to share.")
             self.root.after(2500, lambda: self.lbl_share_toast.configure(text=""))
 
     def share_via_whatsapp(self):
@@ -1086,7 +1088,7 @@ class ControlDashboard:
         if path:
             try:
                 self.share_qr_pil.save(path)
-                self.lbl_share_toast.configure(text=f"✔ Saved QR code to {os.path.basename(path)}")
+                self.lbl_share_toast.configure(text=f"Saved QR code to {os.path.basename(path)}")
                 self.root.after(3000, lambda: self.lbl_share_toast.configure(text=""))
             except Exception as exc:
                 messagebox.showerror("Save QR Error", str(exc))
@@ -1132,8 +1134,8 @@ class ControlDashboard:
 
         tk.Label(
             settings_box,
-            text="Ports Active: TCP 5000 (Web/WS) • UDP 5001 (Discovery) • UDP 5002 (Input) • WS 5003 (Media)",
-            fg=THEME["emerald"],
+            text="Ports Active: TCP 5000 (Web/WS) · UDP 5001 (Discovery) · UDP 5002 (Input) · WS 5003 (Media)",
+            fg=THEME["muted"],
             bg=THEME["card"],
             font=("Consolas", 8),
         ).pack(anchor="w", pady=(4, 0))
@@ -1190,16 +1192,16 @@ class ControlDashboard:
 
             left = tk.Frame(card, bg=THEME["card"])
             left.pack(side="left")
-            tk.Label(left, text=f"🌐 {ip}  ({adapter_type})", fg=THEME["text"], bg=THEME["card"], font=("Segoe UI", 9, "bold")).pack(anchor="w")
+            tk.Label(left, text=f"{ip}  ({adapter_type})", fg=THEME["text"], bg=THEME["card"], font=("Consolas", 9, "bold")).pack(anchor="w")
 
             if is_selected:
-                tk.Label(card, text="✔ Active for QR", fg=THEME["emerald"], bg=THEME["card"], font=("Segoe UI", 8, "bold")).pack(side="right")
+                tk.Label(card, text="Active for QR", fg=THEME["text"], bg=THEME["card"], font=("Segoe UI", 8, "bold")).pack(side="right")
             else:
                 tk.Button(
                     card,
-                    text="Use for QR ➔",
+                    text="Use for QR",
                     bg=THEME["card_alt"],
-                    fg=THEME["accent"],
+                    fg=THEME["text"],
                     font=("Segoe UI", 8, "bold"),
                     relief="flat",
                     padx=8,
@@ -1234,13 +1236,13 @@ class ControlDashboard:
                     if hasattr(self, "lbl_vcam_driver"):
                         if vcam.get("available"):
                             self.lbl_vcam_driver.configure(
-                                text=f"✔ Virtual Camera Ready: {vcam.get('backend') or 'OBS Virtual Camera'} (Select in Zoom/Teams/Meet)",
+                                text=f"Virtual Camera Ready: {vcam.get('backend') or 'OBS Virtual Camera'} (Select in Zoom/Teams/Meet)",
                                 fg=THEME["emerald"],
                             )
                         else:
                             err = vcam.get("error") or "No Virtual Camera driver detected"
                             self.lbl_vcam_driver.configure(
-                                text=f"ℹ {err} — Install OBS Studio (includes OBS Virtual Camera)",
+                                text=f"{err} — Install OBS Studio (includes OBS Virtual Camera)",
                                 fg=THEME["muted"],
                             )
                 self.root.after(0, _ui)
@@ -1282,7 +1284,7 @@ class ControlDashboard:
         def toggle_topmost():
             state["topmost"] = not state["topmost"]
             win.attributes("-topmost", state["topmost"])
-            btn_pin.configure(text="Pinned ✓" if state["topmost"] else "Pin Top")
+            btn_pin.configure(text="Pinned" if state["topmost"] else "Pin Top")
 
         def toggle_full(_e=None):
             state["fullscreen"] = not state["fullscreen"]
@@ -1371,9 +1373,9 @@ class ControlDashboard:
 
         tk.Button(
             bottom_bar,
-            text="🌐 Open Web Portal",
-            bg=THEME["accent"],
-            fg="#ffffff",
+            text="Open Web Portal",
+            bg=THEME["pill_bg"],
+            fg=THEME["pill_fg"],
             font=("Segoe UI", 9, "bold"),
             relief="flat",
             padx=12,
@@ -1409,8 +1411,8 @@ class ControlDashboard:
                 client_count = status.get("client_count", 0)
                 rate = status.get("packet_stats", {}).get("rate_per_sec", 0)
 
-                self.lbl_telemetry_clients.configure(text=f"📱 Connected: {client_count}")
-                self.lbl_telemetry_rate.configure(text=f"⚡ {rate} pkts/s")
+                self.lbl_telemetry_clients.configure(text=f"Connected: {client_count}")
+                self.lbl_telemetry_rate.configure(text=f"{rate} pkts/s")
                 self.tab_buttons["clients"].configure(text=f"Devices ({client_count})")
 
                 media = status.get("media", {})
@@ -1420,25 +1422,25 @@ class ControlDashboard:
 
                 if hasattr(self, "lbl_mirror_status"):
                     if mirror.get("active"):
-                        self.lbl_mirror_status.configure(text=f"LIVE • {mirror.get('fps', 0)} FPS", fg=THEME["emerald"])
+                        self.lbl_mirror_status.configure(text=f"LIVE · {mirror.get('fps', 0)} FPS", fg=THEME["emerald"])
                     else:
                         self.lbl_mirror_status.configure(text="Waiting for Phone", fg=THEME["muted"])
 
                 if hasattr(self, "lbl_webcam_status"):
                     if webcam.get("active"):
-                        self.lbl_webcam_status.configure(text=f"LIVE • {webcam.get('fps', 0)} FPS", fg=THEME["emerald"])
+                        self.lbl_webcam_status.configure(text=f"LIVE · {webcam.get('fps', 0)} FPS", fg=THEME["emerald"])
                     else:
                         self.lbl_webcam_status.configure(text="Waiting for Phone", fg=THEME["muted"])
 
                 if hasattr(self, "lbl_vcam_driver"):
                     if vcam.get("available"):
                         self.lbl_vcam_driver.configure(
-                            text=f"✔ Virtual Camera Ready: {vcam.get('backend') or 'OBS / UnityCapture'} (Zoom & Teams ready)",
+                            text=f"Virtual Camera Ready: {vcam.get('backend') or 'OBS / UnityCapture'} (Zoom & Teams ready)",
                             fg=THEME["emerald"],
                         )
                     else:
                         self.lbl_vcam_driver.configure(
-                            text="ℹ Browser Preview Mode — Install OBS Virtual Camera for Zoom/Teams",
+                            text="Browser Preview Mode — Install OBS Virtual Camera for Zoom/Teams",
                             fg=THEME["muted"],
                         )
 
@@ -1448,7 +1450,7 @@ class ControlDashboard:
                 if new_ips and tray_icon:
                     for nip in new_ips:
                         try:
-                            tray_icon.notify(f"📱 Remote device connected from {nip}", "Remote Trackpad Pro")
+                            tray_icon.notify(f"Remote device connected from {nip}", "Remote Trackpad Pro")
                         except Exception:
                             pass
 
@@ -1480,13 +1482,13 @@ class ControlDashboard:
     def set_pause_ui_state(self, paused: bool):
         self.is_paused = paused
         if paused:
-            self.dot_canvas.itemconfig(self.status_dot, fill=THEME["amber"], outline=THEME["amber"])
-            self.lbl_server_status.configure(text=f"{self.hostname} • Inputs PAUSED", fg=THEME["amber"])
-            self.btn_master_pause.configure(text="▶ Resume Inputs", bg="#571f24", fg="#fecaca", activebackground="#7f1d1d")
+            self.dot_canvas.itemconfig(self.status_dot, fill=THEME["crimson"], outline=THEME["crimson"])
+            self.lbl_server_status.configure(text=f"{self.hostname} · Inputs PAUSED", fg=THEME["crimson"])
+            self.btn_master_pause.configure(text="Resume Inputs", bg="#2c161a", fg="#ef4444", activebackground="#451a20")
         else:
             self.dot_canvas.itemconfig(self.status_dot, fill=THEME["emerald"], outline=THEME["emerald"])
-            self.lbl_server_status.configure(text=f"{self.hostname} • Broadcasting on Wi-Fi", fg=THEME["muted"])
-            self.btn_master_pause.configure(text="⏸ Pause Inputs", bg=THEME["card_alt"], fg=THEME["text"], activebackground=THEME["border"])
+            self.lbl_server_status.configure(text=f"{self.hostname} · Broadcasting on Wi-Fi", fg=THEME["muted"])
+            self.btn_master_pause.configure(text="Pause Inputs", bg=THEME["card_alt"], fg=THEME["text"], activebackground=THEME["border"])
 
     def toggle_master_pause(self):
         api_post("/api/pause", {"paused": not self.is_paused})
