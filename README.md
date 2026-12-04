@@ -45,10 +45,10 @@
 - 🖱️ **Precision Multi-Touch Trackpad**: Sub-pixel acceleration, adjustable `1.0×–2.5×` sensitivity, two-finger scroll, tap-to-click, and dedicated Left / Scroll / Right bar.
 - ⌨️ **Gboard-Ergonomic Keyboard**: 5-row Android Gboard layout with floating tap & long-press preview bubbles, `?123` / `=\<` symbol pages, hold-repeat Backspace, and a top PC toolbar (`⊞ Fn`, `Esc`, `Tab`, `Ctrl`, `Alt`, `Caps`, `Del`, `📋 Text`).
 - 🖥️ **Show on PC (Screen Mirroring & HD Webcam)**: Real-time `MediaProjection` screen mirroring (`540p`/`720p`/`1080p`) and CameraX HD Phone Webcam (`720p`/`1080p`, Front/Back, Torch) with **OBS Virtual Camera / UnityCapture** support for Zoom, Teams, Meet, and OBS.
-- 🎮 **3-Way Pro Console Gamepad**: Customizable **Arc**, **Xbox**, and **PlayStation** layouts with analog triggers, ambient mouse, and live deadzone/sensitivity tuning.
+- 🎮 **3-Way Pro Console Gamepad**: Customizable **Arc**, **Xbox**, and **PlayStation** layouts in landscape mode with unified `ABXY` diamond clustering, analog triggers, and a non-intrusive floating Move & Resize HUD (`0.65×–1.50×`).
 - 🎵 **Matte Monochromatic Media, Presentation & Macros**: Studio-grade monochromatic decks for volume/playback, rehearsal countdown timer + slide triggers, and one-tap Windows/Browser/Editing hotkeys.
-- 💻 **Redesigned Windows PC Server**: Cyber Obsidian & Teal desktop control center with live telemetry, pairing & share QR codes, official website link, and 1-click **WhatsApp sharing**.
-- 🛡️ **100% Local, Private & System-Themed**: Defaults to your phone's System Theme (Dark / Studio Light), stores all settings & gamepad profiles locally on-device, and never sends data to the cloud.
+- 💻 **Matte Monochrome Windows PC Server**: Redesigned desktop control center (`server_app.py`) with live telemetry, pairing & share QR codes, native desktop Mirror/Webcam preview windows, **Start on Windows Boot** (`--minimized` silent tray boot), and 1-click **WhatsApp sharing**.
+- 🛡️ **100% Local, Private & System-Themed**: Defaults to your phone's System Theme (**Obsidian Dark** / **Studio Light**), features independent **Mouse & Keyboard Click Sounds**, stores all settings & gamepad layouts locally, and never sends data to the cloud.
 
 ---
 
@@ -212,65 +212,65 @@ cd android && .\gradlew.bat assembleRelease
 
 ## 🧩 Core Modules
 
-### 🖱️ 1. Precision Glass Trackpad
+### 🖱️ 1. Precision Trackpad
 - **Sub-Pixel Motion Tracking**: Movement threshold configured at `0.1px` for microscopic cursor adjustments without deadband jitter.
 - **Calmed Natural Ballistics**: Smooth velocity curve prevents cursor fling while retaining rapid desktop traversal:
   $$v_{\text{smooth}} = v_{\text{raw}} \times \left(1.0 + \min(2.5, v_{\text{raw}} \times 0.6)\right)$$
-- **Floating Sensitivity Scrubber**: Tap `⚡ 1.4× Sensitivity ▾` to expand a real-time draggable scrubber modal with glowing thumb knob, live multiplier (`0.5×` to `3.5×`), and 4 instant presets:
-  - `Slow (0.8×)` — Fine graphic design & pixel precision.
-  - `Normal (1.4×)` — Default balanced desktop navigation.
-  - `Fast (2.0×)` — Multi-monitor productivity.
-  - `Turbo (2.8×)` — Ultrawide rapid traversal.
+- **Matte Sensitivity Control**: Tap the `1.4× Sensitivity` pill to adjust cursor speed (`1.0×–2.5×`) with instant presets (`Slow`, `Normal`, `Fast`, `Turbo`) and independent **Mouse Click Sounds** feedback.
 - **Kinetic Momentum Scrolling**: Natural two-finger glide with kinetic decay ($0.92\times$/frame) upon release.
-- **Monolithic Bottom Clickpad**: Full-width Left and Right Click zones with zero touch focus artifacts.
+- **Monolithic Bottom Clickbar**: Dedicated Left, Scroll, and Right zones with crisp tactile haptics and zero focus artifacts.
 
 ---
 
-### ⌨️ 2. Stretched 80% Mechanical Keyboard
-- **Edge-to-Edge Key Geometry**: 100% stretched chassis with 46px thumb keycaps and 3.5px drop bevel depth.
-- **3D Press Physics**: Physical `translateY: 2px` key travel on press with tactile haptic feedback.
-- **Circular Hardware LED Indicators**: 3D green LED light dots that glow bright green when `Caps Lock`, latched `Ctrl`, or latched `Alt` are engaged.
-- **Dedicated Arrow Cluster**: Separate bottom navigation strip featuring `◀`, `▲`, `▼`, `▶`, `Home`, `End`, `PgUp`, and `PgDn`.
-- **Top Utility Ribbon**: Instant access to `Esc`, `Tab`, `Del`, `Caps`, `⚡ Nav/F` switcher, and expandable `📝 Quick Text` drawer for pasting long paragraphs.
-- **Orientation Support**: Seamless edge-to-edge typing in both portrait and landscape modes.
+### ⌨️ 2. Gboard-Ergonomic Keyboard
+- **5-Row Android Gboard Layout**: Familiar ergonomic spacing with optional **Number Row (`1–0`)**, floating tap & long-press symbol preview bubbles, `?123` and `=\<` symbol layers, and hold-repeat Backspace.
+- **Upper Mini-Trackpad**: Inline touch strip above the keys for rapid cursor positioning without leaving the keyboard.
+- **Configurable Key Height & Preferences**: Tap the docked **Keyboard Settings (`⚙`)** button to switch between `Compact` (`38px`), `Normal` (`44px`), and `Tall` (`50px`) key heights and toggle independent **Keyboard Click Sounds**.
+- **Top PC Utility Ribbon**: Instant access to `Fn`, `Esc`, `Tab`, `Ctrl`, `Alt`, `Caps`, `Del`, and an expandable **Quick Text** drawer for pasting long paragraphs.
 
 ---
 
 ### 🎮 3. Pro Console Gamepad
-- **3-Way Layout Switcher**:
+- **3-Way Landscape Layout Switcher**:
   - **Arc (Mobile Handheld)**: Ergonomic thumb arcs built specifically for handheld phone gaming.
   - **Xbox (Asymmetric)**: Top-left Left Stick for primary analog movement, bottom-left D-Pad, top-right ABXY diamond, bottom-right Look Stick.
   - **PlayStation (Symmetric)**: Top-left D-Pad, dual side-by-side bottom concentric sticks, top-right action buttons.
-- **Top-Corner Wrap Triggers**: Curved `LT`/`LB` (top-left) and `RT`/`RB` (top-right) touch trigger pads wrapping the device corners for natural index-finger reach.
-- **Jewel-Style ABXY Diamond**: 3D drop-beveled console buttons (`A`=Green, `B`=Red, `X`=Blue, `Y`=Yellow) with zero focus glitches.
-- **Interactive Thumbstick Tuning**: Slide-in drawer with live draggable sliders:
-  - **Inner Deadzone** (`5%` to `30%`): Filter out thumb drift.
-  - **Aim Sensitivity** (`0.5×` to `2.5×`): Fine-tune crosshair look and camera rotation.
+- **Matte Monochrome Hardware Controls**: Uniform `1.5px` `matteCircle` borders, curved `LT`/`LB` and `RT`/`RB` corner triggers, and a unified **ABXY diamond** cluster that moves and resizes together.
+- **Non-Intrusive Floating Move & Resize HUD**: Tap any control in edit mode to adjust scale (`0.65×–1.50×` slider, `−`/`+` 5% steps, `100%` reset, `↑`/`↓` dock-flip) without reflowing or shifting the stage, persisting `{ x, y, scale }` per layout.
+- **Monochrome Gamepad Settings Modal**: Structured `LAYOUT PRESET`, `CUSTOMIZE`, and `INPUT & DISPLAY` sections with live **Inner Deadzone** (`5%–30%`) and **Aim Sensitivity** (`0.5×–2.5×`) tuning.
 
 ---
 
-### 🎵 4. Modern Hifi Media Deck
-- **Touch Volume Scrubber**: Full-width draggable volume slider with live percentage badge (`0%–100%`) and glowing blue track.
-- **Step & Mute Controls**: `− 4%` and `+ 4%` fine-tuning buttons and glowing red/amber Mute toggle.
-- **Playback Transport Pod**: Large 70px circular Play/Pause button with cobalt aura (`#3b82f6`), flanked by circular 50px `⏮ Previous Track` and `⏭ Next Track` buttons.
-- **Video Scrubbing**: Dedicated `⏪ -10s` and `+10s ⏩` buttons for YouTube, Netflix, VLC, and browser video players.
-- **Streaming Video Suite**: 1-tap `Fullscreen (F)`, `Subtitles (C)`, and `Exit Window (Esc)` buttons.
+### 🎵 4. Studio Media Deck
+- **Monochrome Volume Scrubber**: Full-width draggable volume slider with live percentage badge (`0%–100%`), `−4%` / `+4%` fine-tuning steps, and Mute toggle.
+- **High-Contrast Playback Pod**: Inverted circular Play/Pause disc flanked by `Previous Track` and `Next Track` buttons.
+- **Video Scrubbing & Cinema Controls**: Dedicated `-10s` / `+10s` seek buttons plus 1-tap `Fullscreen (F)`, `Subtitles (C)`, and `Esc` controls for YouTube, Netflix, VLC, and browser players.
 
 ---
 
-### 📡 5. Wi-Fi Radar Discovery & Pairing QR Hub
-- **Animated Dual-Wave Radar**: Concentric pulse rings expanding and fading continuously during network discovery.
-- **Discovered PC Cards**: Clean glass cards displaying hostname, IP:Port, `<1ms UDP Engine` tag, and vibrant `Connect ➔` button.
-- **Recent Connection Chips**: 1-tap horizontal chip row for instant reconnect to recent computers.
-- **PC Server Download Hub**: High-contrast white QR code frame for scanning from PC webcams or mobile browsers, plus 1-tap "Open in Browser" and "Share Link" actions.
+### 📊 5. Slides Presenter & ⚡ Quick PC Macros
+- **Slides & Rehearsal Presenter**: Built-in rehearsal countdown timer with `5m` and `1m` haptic alerts, giant thumb-friendly Previous/Next slide pads, and slideshow shortcuts (`F5`, `B`, `W`, `Esc`).
+- **Quick PC Macros**: Categorized Windows, Editing, Browser, and System hotkeys rendered as clean monochrome keycap pills for 1-tap desktop automation.
 
 ---
 
-### ⚙️ 6. Settings & Preferences Drawer
-- **Haptic Intensity Modulation**: Choose between `Subtle` (12–18ms), `Medium` (20–30ms), and `Strong` (35–50ms) with immediate demo vibration on tap.
-- **Display Keep-Awake**: Prevents phone display from sleeping during trackpad or gaming sessions.
-- **Accent Theme Palettes**: 5 jewel color swatches (**Cobalt Blue**, **Cyber Emerald**, **Neon Violet**, **Sunset Amber**, **Crimson Red**).
-- **UDP Engine & Auto-Reconnect**: Toggle low-latency packet streaming and automatic startup connection.
+### 🖥️ 6. Show on PC (Screen Mirroring & HD Webcam)
+- **Real-Time Screen Mirroring**: Streams your Android screen over local Wi-Fi via `MediaProjection` (`540p` / `720p` / `1080p`) with low-latency frame delivery.
+- **CameraX HD Phone Webcam**: Turns your phone's Front or Back camera (`720p` / `1080p`, with Torch toggle) into a wireless PC webcam.
+- **Native Desktop Viewers & Virtual Camera**: Windows Host (`server_app.py`) includes native Tkinter preview windows (`Open Native Mirror Window`, `Open Native Preview`) alongside `VirtualCamFeeder` (`numpy` + `pyvirtualcam` for **OBS Virtual Camera / UnityCapture**, normalized to `16:9` for Zoom, Teams, Meet, and Discord).
+
+---
+
+### 📡 7. Connection Gate, Server Switcher & Windows Host
+- **Theme-Synced Wi-Fi Radar**: Discovers local host servers over UDP `port 5001` with a clean `Rescan` spinner pill, `Connect` / `Disconnect` / `Switch` actions, collapsible manual IP entry, and `Continue Offline` mode.
+- **Matte Monochrome Windows Host (`RemoteMouseServer.exe`)**: Hardware-inspired desktop tray app displaying live connection telemetry, pairing & share QR codes, **Start on Windows Boot** (`--minimized` silent tray boot), and 1-click WhatsApp sharing.
+
+---
+
+### ⚙️ 8. Settings & Preferences
+- **System / Obsidian Dark / Studio Light Theme**: Defaults to your phone's System Theme (`#07080c` Obsidian Dark / `#ffffff` Studio Light) with zero neon clutter.
+- **Independent Audio & Haptics**: Separate **Mouse Click Sounds** and **Keyboard Click Sounds** toggles plus `Subtle`, `Medium`, and `Strong` haptic intensity modulation.
+- **Local Backup & Diagnostics**: Display Keep-Awake, `Show on PC` quality defaults, 100% local JSON settings backup/restore, connection diagnostics, and UDP engine controls.
 
 ---
 
@@ -326,12 +326,14 @@ sequenceDiagram
 | **100% Free & Open Source** | ✅ **Yes (MIT)** | ❌ Paid / Freemium | ✅ Yes | ❌ Ads & In-App Purchases |
 | **Sub-Millisecond UDP Motion Engine** | ✅ **Yes (<1ms)** | ❌ TCP Only | ❌ TCP Only | ❌ High Jitter |
 | **Zero-Setup Standalone `.exe`** | ✅ **Yes (Tray App)** | ❌ Heavy Installer | ❌ Complex Daemon | ❌ Heavy Installer |
-| **Animated Wi-Fi Radar Auto-Pairing** | ✅ **Yes (1-Tap)** | ⚠️ Unreliable | ⚠️ Manual Pairing | ⚠️ Manual IP Required |
+| **Wi-Fi Radar Auto-Pairing & Switcher** | ✅ **Yes (1-Tap)** | ⚠️ Unreliable | ⚠️ Manual Pairing | ⚠️ Manual IP Required |
 | **3 Gamepad Layouts (Arc/Xbox/PS)** | ✅ **All 3 Included** | ❌ Basic | ❌ None | ❌ None |
-| **Live Thumbstick Deadzone & Aim Tuning**| ✅ **Included** | ❌ None | ❌ None | ❌ None |
-| **3D Beveled Mechanical Keyboard** | ✅ **LED Indicators & Travel** | ❌ Flat Text | ❌ Basic Input | ❌ Flat Text |
-| **Touch Volume Scrubber & ±10s Seek** | ✅ **Full Suite** | ⚠️ Basic Volume | ⚠️ Basic Controls | ⚠️ Basic Volume |
-| **Custom Haptic Intensity Modulation** | ✅ **Subtle/Medium/Strong** | ❌ None | ❌ None | ❌ None |
+| **Floating Move/Resize & Deadzone Tuning**| ✅ **Included** | ❌ None | ❌ None | ❌ None |
+| **Gboard-Ergonomic 5-Row Keyboard** | ✅ **Mini-Trackpad & Fn Bar** | ❌ Flat Text | ❌ Basic Input | ❌ Flat Text |
+| **Screen Mirroring & HD Virtual Webcam** | ✅ **540p–1080p + OBS/Teams** | ❌ None | ❌ None | ❌ None |
+| **Matte Monochrome Media & Presenter** | ✅ **Full Suite + Timer** | ⚠️ Basic Volume | ⚠️ Basic Controls | ⚠️ Basic Volume |
+| **Independent Sound & Haptic Switches** | ✅ **Mouse/Key + 3 Haptics** | ❌ None | ❌ None | ❌ None |
+| **System Dark / Studio Light Theme** | ✅ **Auto System Sync** | ⚠️ Basic | ⚠️ Basic | ❌ Fixed |
 | **Screen Keep-Awake Toggle** | ✅ **Built-in** | ❌ No | ❌ No | ❌ No |
 | **Zero Cloud Telemetry & 100% Offline** | ✅ **Private LAN Only** | ❌ Cloud Accounts | ✅ Local | ❌ Ad Trackers |
 
