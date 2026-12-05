@@ -1,5 +1,5 @@
 Flask>=3.0.0
-Flask-SocketIO>=5.3.6
+Flask-SocketIO>=5.7.2
 gevent>=24.0.0
 gevent-websocket>=0.10.1
 pynput>=1.8.0
