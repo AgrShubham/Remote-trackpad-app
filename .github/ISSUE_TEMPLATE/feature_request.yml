@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest an improvement or new peripheral capability
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What workflow or limitation does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this working (note that UI changes must follow DESIGN_PRINCIPLES.md).
+    validations:
+      required: true
