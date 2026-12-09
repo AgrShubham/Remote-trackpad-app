@@ -120,3 +120,4 @@ Before considering any UI or release task complete, verify:
 4. **Build & Type Check:** Did `npx tsc --noEmit` (mobile), `npm run build` (website), `py_compile` / `pyinstaller` (server), and `./gradlew.bat assembleRelease` pass cleanly?
 5. **Visual Check:** Were modified screens/assets visually inspected (via emulator screenshot, headless browser, or rendered image inspection)?
 6. **Sync Check:** Are `README.md` files, `assets/store_screenshots/`, website `public/screenshots/`, and GitHub Release assets all updated together?
+

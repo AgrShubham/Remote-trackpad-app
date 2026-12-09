@@ -20,6 +20,7 @@ from rmserver.config import (
     THEME,
 )
 from rmserver.system.autostart import is_auto_start_enabled, set_auto_start
+from rmserver.system.firewall import ensure_firewall_rules
 from rmserver.system.network import get_all_lan_ips
 from rmserver.ui.api_client import api_get, api_post
 from rmserver.ui.viewers import NativeMediaViewerManager
@@ -959,13 +960,29 @@ class ControlDashboard:
         self.btn_autostart_network.pack(side="right", padx=(10, 0))
         self.refresh_autostart_ui()
 
+        ports_row = tk.Frame(settings_box, bg=THEME["card"])
+        ports_row.pack(fill="x", pady=(6, 0))
+
         tk.Label(
-            settings_box,
-            text="Ports Active: TCP 5000 (Web/WS) · UDP 5001 (Discovery) · UDP 5002 (Input) · WS 5003 (Media)",
+            ports_row,
+            text="Ports: TCP 5000 · UDP 5001 · UDP 5002 · WS 5003",
             fg=THEME["muted"],
             bg=THEME["card"],
             font=("Consolas", 8),
-        ).pack(anchor="w", pady=(6, 0))
+        ).pack(side="left")
+
+        tk.Button(
+            ports_row,
+            text="Allow Firewall Ports",
+            bg=THEME["card_alt"],
+            fg=THEME["text"],
+            font=("Segoe UI", 8, "bold"),
+            relief="flat",
+            padx=10,
+            pady=3,
+            cursor="hand2",
+            command=self.configure_firewall_ports,
+        ).pack(side="right")
 
         log_header = tk.Frame(self.tab_network, bg=THEME["bg"])
         log_header.pack(fill="x", pady=(4, 4))
@@ -1225,6 +1242,13 @@ class ControlDashboard:
             messagebox.showerror("Error", "Could not update Windows Startup registry.")
             return
         self.refresh_autostart_ui()
+
+    def configure_firewall_ports(self) -> None:
+        ok, msg = ensure_firewall_rules()
+        if ok:
+            messagebox.showinfo("Windows Firewall", msg)
+        else:
+            messagebox.showerror("Windows Firewall", msg)
 
     def hide(self) -> None:
         if self.root:

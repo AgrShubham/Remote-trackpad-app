@@ -1,0 +1,31 @@
+name: Server Unit Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - ".github/workflows/server-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "server/**"
+
+jobs:
+  test-server:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install server dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Bytecode compile check
+        run: python -m compileall -q rmserver server_app.py server.py media_hub.py
+      - name: Run server unit tests
+        run: python -m unittest discover -s tests -v
+

@@ -12,6 +12,7 @@ from rmserver.input.mouse import MouseEngine
 from rmserver.network.state import ServerState
 from rmserver.network.udp_input import parse_udp_packet
 from rmserver.system.autostart import build_startup_command, is_auto_start_enabled, set_auto_start
+from rmserver.system.firewall import build_netsh_commands
 
 
 class TestServerCore(unittest.TestCase):
@@ -64,6 +65,15 @@ class TestServerCore(unittest.TestCase):
                 self.assertFalse(is_auto_start_enabled())
             finally:
                 set_auto_start(orig)
+
+
+    def test_firewall_netsh_commands(self):
+        cmds = build_netsh_commands()
+        self.assertEqual(len(cmds), 2)
+        self.assertIn("protocol=TCP", cmds[0])
+        self.assertIn("localport=5000,5003", cmds[0])
+        self.assertIn("protocol=UDP", cmds[1])
+        self.assertIn("localport=5001,5002", cmds[1])
 
 
 if __name__ == "__main__":

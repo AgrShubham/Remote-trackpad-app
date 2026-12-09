@@ -11,6 +11,7 @@ venv/
 build/
 dist/
 *.spec
+!server/RemoteMouseServer.spec
 *.exe
 
 # Large mobile build outputs (published via GitHub Releases)
