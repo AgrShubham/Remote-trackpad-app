@@ -30,7 +30,7 @@
     "@babel/runtime": "^7.25.0",
     "@react-native-community/cli": "^20.2.0",
     "@react-native-community/cli-platform-android": "^20.2.0",
-    "@react-native/babel-preset": "0.76.6",
+    "@react-native/babel-preset": "0.88.1",
     "@react-native/metro-config": "0.76.6",
     "@react-native/typescript-config": "0.76.6",
     "@types/react": "^18.3.12",
