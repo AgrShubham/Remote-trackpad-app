@@ -184,6 +184,24 @@ class ControlDashboard:
         )
         self.btn_master_pause.pack(side="right")
 
+        self.require_pin = False
+        self.pairing_pin: str | None = None
+        self.btn_pin_toggle = tk.Button(
+            header,
+            text="PIN: Off",
+            bg=THEME["card_alt"],
+            fg=THEME["muted"],
+            activebackground=THEME["border"],
+            activeforeground="#ffffff",
+            font=("Segoe UI", 9, "bold"),
+            relief="flat",
+            padx=12,
+            pady=6,
+            cursor="hand2",
+            command=self.toggle_pin_lock,
+        )
+        self.btn_pin_toggle.pack(side="right", padx=(0, 8))
+
     def _create_tabs_navigation(self) -> None:
         nav_bar = tk.Frame(self.root, bg=THEME["bg"], padx=16, pady=8)
         nav_bar.pack(fill="x")
@@ -1114,6 +1132,10 @@ class ControlDashboard:
             status = api_get("/api/status")
             if status:
                 self._set_pause_ui_state(status.get("inputs_paused", False))
+                self._set_pin_ui_state(
+                    bool(status.get("require_pin", False)),
+                    status.get("pairing_pin"),
+                )
 
                 client_count = status.get("client_count", 0)
                 rate = status.get("packet_stats", {}).get("rate_per_sec", 0)
@@ -1201,6 +1223,32 @@ class ControlDashboard:
     def toggle_master_pause(self) -> None:
         api_post("/api/pause", {"paused": not self.is_paused})
         self._set_pause_ui_state(not self.is_paused)
+
+    def _set_pin_ui_state(self, enabled: bool, pin: str | None) -> None:
+        self.require_pin = enabled
+        self.pairing_pin = pin
+        if enabled and pin:
+            self.btn_pin_toggle.configure(
+                text=f"PIN: {pin}",
+                bg="#132a24",
+                fg=THEME["emerald"],
+                activebackground="#1b3a32",
+            )
+        else:
+            self.btn_pin_toggle.configure(
+                text="PIN: Off",
+                bg=THEME["card_alt"],
+                fg=THEME["muted"],
+                activebackground=THEME["border"],
+            )
+
+    def toggle_pin_lock(self) -> None:
+        next_enabled = not self.require_pin
+        res = api_post("/api/pin", {"enabled": next_enabled, "regenerate": next_enabled})
+        if res:
+            self._set_pin_ui_state(bool(res.get("require_pin", False)), res.get("pairing_pin"))
+        else:
+            self._set_pin_ui_state(next_enabled, None)
 
     def refresh_autostart_ui(self) -> None:
         enabled = is_auto_start_enabled()

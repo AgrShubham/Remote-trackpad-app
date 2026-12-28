@@ -1,6 +1,8 @@
 """Centralized runtime telemetry, connected clients, and diagnostic log buffer."""
 
 from collections import deque
+import hmac
+import secrets
 import time
 
 
@@ -9,6 +11,9 @@ class ServerState:
 
     def __init__(self, max_logs: int = 100):
         self.inputs_paused: bool = False
+        self.require_pin: bool = False
+        self.pairing_pin: str = self._new_pin()
+        self.authorized_ips: set[str] = set()
         self.active_clients: dict[str, dict] = {}
         self.recent_logs: deque[dict] = deque(maxlen=max_logs)
         self.total_udp: int = 0
@@ -16,6 +21,27 @@ class ServerState:
         self.udp_rate: int = 0
         self._last_rate_time: float = time.time()
         self._counter: int = 0
+
+    @staticmethod
+    def _new_pin() -> str:
+        return f"{secrets.randbelow(10000):04d}"
+
+    def regenerate_pin(self) -> str:
+        self.pairing_pin = self._new_pin()
+        self.authorized_ips.clear()
+        return self.pairing_pin
+
+    def set_pin_required(self, enabled: bool) -> None:
+        self.require_pin = bool(enabled)
+        if not self.require_pin:
+            self.authorized_ips.clear()
+
+    def verify_pin(self, candidate: str | None) -> bool:
+        if not self.require_pin:
+            return True
+        if not isinstance(candidate, str):
+            return False
+        return hmac.compare_digest(candidate.strip(), self.pairing_pin)
 
     def log_event(self, level: str, msg: str) -> None:
         self.recent_logs.append({

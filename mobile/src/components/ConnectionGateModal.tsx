@@ -8,6 +8,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Image,
+  TextInput,
 } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { socketService, ConnectionStatus } from '../services/SocketService';
@@ -43,6 +44,7 @@ export const ConnectionGateModal: React.FC<ConnectionGateModalProps> = ({
   const [status, setStatus] = useState<ConnectionStatus>(socketService.getStatus());
   const [connectingIp, setConnectingIp] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
+  const [pin, setPin] = useState('');
 
   useEffect(() => {
     if (!visible) return;
@@ -72,7 +74,7 @@ export const ConnectionGateModal: React.FC<ConnectionGateModalProps> = ({
     hapticsService.light();
     setConnectingIp(host.ip);
     autoConnectService.rememberServer(host);
-    socketService.connect(host.ip, host.port, host.udpPort, host.name);
+    socketService.connect(host.ip, host.port, host.udpPort, host.name, pin.trim() || undefined);
   };
 
   const handleSkip = () => {
@@ -103,9 +105,22 @@ export const ConnectionGateModal: React.FC<ConnectionGateModalProps> = ({
             <Text style={styles.subtitle}>
               {status === 'connecting'
                 ? 'Establishing local Wi-Fi connection...'
-                : 'Select your Windows PC or Android TV server on the same Wi-Fi network.'}
+                : status === 'error'
+                  ? 'Connection failed. Check Wi-Fi or verify the 4-digit PIN.'
+                  : 'Select your Windows PC or Android TV server on the same Wi-Fi network.'}
             </Text>
           </View>
+
+          <TextInput
+            style={styles.pinInput}
+            value={pin}
+            onChangeText={(t) => setPin(t.replace(/[^0-9]/g, '').slice(0, 4))}
+            placeholder="Optional 4-digit PIN (if enabled on PC)"
+            placeholderTextColor={isDark ? '#71717a' : '#a1a1aa'}
+            keyboardType="number-pad"
+            maxLength={4}
+            returnKeyType="done"
+          />
 
           {/* Discovered Hosts List */}
           <View style={styles.listContainer}>
@@ -236,7 +251,22 @@ const createStyles = (isDark: boolean) => {
     },
     headerBlock: {
       alignItems: 'center',
-      marginBottom: 18,
+      marginBottom: 14,
+    },
+    pinInput: {
+      width: '100%',
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: tile,
+      borderWidth: 1,
+      borderColor: border,
+      paddingHorizontal: 12,
+      fontSize: 13,
+      fontWeight: '600',
+      color: textPrimary,
+      textAlign: 'center',
+      letterSpacing: 1.5,
+      marginBottom: 12,
     },
     logoFrame: {
       width: 56,

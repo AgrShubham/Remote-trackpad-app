@@ -217,7 +217,9 @@ export const ShowOnPcScreen: React.FC<ShowOnPcScreenProps> = ({
               ]}
               onPress={() => {
                 hapticsService.light();
-                setAutoOpenPc(!autoOpenPc);
+                const next = !autoOpenPc;
+                setAutoOpenPc(next);
+                settingsService.updateSetting('autoOpenPcViewer', next);
               }}
               activeOpacity={0.8}
             >

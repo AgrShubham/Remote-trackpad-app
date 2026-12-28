@@ -14,7 +14,7 @@ Remote Trackpad Pro
 
 ### Short Description (80 characters max)
 ```text
-Turn your phone into a MacBook glass trackpad, pro gamepad & mechanical keyboard
+Turn your phone into a low-latency trackpad, Gboard keyboard, gamepad & PC webcam
 ```
 
 ### Category & Tags
@@ -27,7 +27,7 @@ Turn your phone into a MacBook glass trackpad, pro gamepad & mechanical keyboard
 ## 2. Full Description (4000 characters max)
 
 ```markdown
-🖱️ Transform your Android smartphone or tablet into a high-precision MacBook-Grade Glass Trackpad, Dual-Layout Gaming Controller, and Authentic 80% Mechanical Keyboard for your PC!
+🖱️ Transform your Android smartphone or tablet into a high-precision wireless Trackpad, Gboard-Ergonomic PC Keyboard, Dual-Stick Gamepad, Screen Mirror, HD Phone Webcam, and Studio Media & Presentation Remote!
 
 Remote Trackpad Pro is an ultra-low-latency, zero-driver wireless peripheral engineered for seamless desktop control, gaming, and productivity over your local Wi-Fi network.
 
@@ -67,10 +67,10 @@ Remote Trackpad Pro is an ultra-low-latency, zero-driver wireless peripheral eng
 
 🚀 QUICK 2-MINUTE SETUP:
 
-1. Download and run the companion server on your PC (Windows / Mac / Linux):
-   https://github.com/AgrShubham/remote_mouse
-2. Connect your phone to the same Wi-Fi network.
-3. Open Remote Trackpad Pro on your phone — it will auto-discover your PC automatically! Or scan the terminal QR code for instant pairing.
+1. Download and run the companion server on your PC (Windows) or Android TV:
+   https://remotemousewebsite.vercel.app/#downloads
+2. Connect your phone to the same Wi-Fi network (or phone hotspot).
+3. Open Remote Trackpad Pro on your phone — it will auto-discover your PC or TV in under a second!
 ```
 
 ---
@@ -91,4 +91,4 @@ Remote Trackpad Pro is an ultra-low-latency, zero-driver wireless peripheral eng
      - `assets/Keyboard control.png`
      - `assets/media control.png`
 4. **Privacy Policy URL**:
-   - Link to `PRIVACY_POLICY.md` hosted on GitHub (e.g. `https://github.com/AgrShubham/remote_mouse/blob/main/PRIVACY_POLICY.md`).
+   - Link to `PRIVACY_POLICY.md` hosted on GitHub (`https://github.com/AgrShubham/Remote-trackpad-app/blob/main/PRIVACY_POLICY.md`).

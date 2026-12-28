@@ -7,8 +7,8 @@ APP_NAME = "Remote Trackpad Pro"
 APP_VERSION = "2.0.0"
 BEACON_PROTOCOL_VERSION = "1.4.0"
 
-OFFICIAL_WEBSITE_URL = "https://agrshubham.github.io/Remote-trackpad-app/"
-DOWNLOAD_URL = f"{OFFICIAL_WEBSITE_URL}#download"
+OFFICIAL_WEBSITE_URL = "https://remotemousewebsite.vercel.app"
+DOWNLOAD_URL = f"{OFFICIAL_WEBSITE_URL}/#downloads"
 
 HTTP_PORT = 5000
 UDP_BEACON_PORT = 5001

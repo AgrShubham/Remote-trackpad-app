@@ -33,6 +33,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({ visible, onClo
   const [activeTab, setActiveTab] = useState<'connect' | 'download'>('connect');
   const [ip, setIp] = useState('');
   const [port, setPort] = useState('5000');
+  const [pin, setPin] = useState('');
   const [discoveredHosts, setDiscoveredHosts] = useState<DiscoveredHost[]>([]);
   const [recentServers, setRecentServers] = useState<string[]>([]);
   const [status, setStatus] = useState<ConnectionStatus>('disconnected');
@@ -139,7 +140,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({ visible, onClo
       port: p,
       udpPort,
     });
-    socketService.connect(targetIp.trim(), p, udpPort, hostName);
+    socketService.connect(targetIp.trim(), p, udpPort, hostName, pin.trim() || undefined);
   };
 
   const handleDisconnect = () => {
@@ -453,6 +454,15 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({ visible, onClo
                 {/* Manual IP Entry */}
                 <View style={styles.section}>
                   <Text style={styles.sectionTitle}>⌨️ Manual Connection</Text>
+                  <TextInput
+                    style={[styles.input, { marginBottom: 8 }]}
+                    placeholder="Optional 4-digit PIN (if enabled on PC)"
+                    placeholderTextColor="#64748b"
+                    value={pin}
+                    onChangeText={(t) => setPin(t.replace(/[^0-9]/g, '').slice(0, 4))}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                  />
                   <View style={styles.inputRow}>
                     <TextInput
                       style={[styles.input, styles.inputIp]}

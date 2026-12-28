@@ -47,8 +47,10 @@ def run_udp_input_server(
 
     while True:
         try:
-            data, _ = sock.recvfrom(256)
+            data, addr = sock.recvfrom(256)
             if not data:
+                continue
+            if state.require_pin and addr[0] not in state.authorized_ips:
                 continue
             state.record_udp_packet()
             if state.inputs_paused:

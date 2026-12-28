@@ -53,6 +53,7 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
   const [manualIp, setManualIp] = useState('');
   const [manualPort, setManualPort] = useState('5000');
   const [manualUdpPort, setManualUdpPort] = useState('5002');
+  const [manualPin, setManualPin] = useState('');
 
   useEffect(() => {
     if (!visible) return;
@@ -116,7 +117,13 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
       await AsyncStorage.setItem(RECENT_SERVERS_KEY, JSON.stringify(updated));
     } catch (e) {}
 
-    socketService.connect(serverObj.ip, serverObj.port, serverObj.udpPort, serverObj.name);
+    socketService.connect(
+      serverObj.ip,
+      serverObj.port,
+      serverObj.udpPort,
+      serverObj.name,
+      manualPin.trim() || undefined
+    );
     onClose();
   };
 
@@ -292,6 +299,17 @@ export const ServerSwitcherDrawer: React.FC<ServerSwitcherDrawerProps> = ({
 
               {showManual && (
                 <View style={styles.manualCard}>
+                  <Text style={styles.inputLabel}>OPTIONAL 4-DIGIT PIN</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Leave blank if PIN is off"
+                    placeholderTextColor={inkMuted}
+                    value={manualPin}
+                    onChangeText={(t) => setManualPin(t.replace(/[^0-9]/g, '').slice(0, 4))}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                  />
+
                   <Text style={styles.inputLabel}>SERVER IP ADDRESS</Text>
                   <TextInput
                     style={styles.input}

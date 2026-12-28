@@ -1,7 +1,6 @@
 package com.agshubham.remotemouse
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.ImageFormat
 import android.graphics.Matrix
 import android.graphics.Rect
@@ -166,26 +165,29 @@ class WebcamModule(private val reactContext: ReactApplicationContext) :
             if (now - lastFrameSentAt < 30L) return // ~30fps cap
             if (ws.queueSize() > 262_144L) return
 
-            val nv21 = yuv420ToNv21(image)
-            val yuvImage = YuvImage(nv21, ImageFormat.NV21, image.width, image.height, null)
-            val rawOut = ByteArrayOutputStream()
-            yuvImage.compressToJpeg(Rect(0, 0, image.width, image.height), WebcamSession.jpegQuality, rawOut)
-            var bytes = rawOut.toByteArray()
-
             val rotation = image.imageInfo.rotationDegrees
             val needsFlip = WebcamSession.mirrorHorizontal && WebcamSession.facing == "front"
+            val bytes: ByteArray
             if (rotation != 0 || needsFlip) {
-                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                val bmp = image.toBitmap()
                 val matrix = Matrix().apply {
                     if (rotation != 0) postRotate(rotation.toFloat())
                     if (needsFlip) postScale(-1f, 1f)
                 }
                 val transformed = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, matrix, true)
-                bmp.recycle()
+                if (transformed !== bmp) {
+                    bmp.recycle()
+                }
                 val out = ByteArrayOutputStream()
                 transformed.compress(Bitmap.CompressFormat.JPEG, WebcamSession.jpegQuality, out)
                 transformed.recycle()
                 bytes = out.toByteArray()
+            } else {
+                val nv21 = yuv420ToNv21(image)
+                val yuvImage = YuvImage(nv21, ImageFormat.NV21, image.width, image.height, null)
+                val rawOut = ByteArrayOutputStream()
+                yuvImage.compressToJpeg(Rect(0, 0, image.width, image.height), WebcamSession.jpegQuality, rawOut)
+                bytes = rawOut.toByteArray()
             }
 
             ws.send(bytes.toByteString(0, bytes.size))

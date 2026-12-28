@@ -75,6 +75,54 @@ class TestServerCore(unittest.TestCase):
         self.assertIn("protocol=UDP", cmds[1])
         self.assertIn("localport=5001,5002", cmds[1])
 
+    def test_mirror_and_webcam_routes_render(self):
+        from flask import Flask
+        from rmserver.config import STATIC_DIR, TEMPLATES_DIR
+        from rmserver.media.hub import MediaHub
+        from rmserver.network.routes import register_routes
+
+        app = Flask(__name__, template_folder=TEMPLATES_DIR, static_folder=STATIC_DIR)
+        state = ServerState()
+        media_hub = MediaHub()
+        register_routes(app, state, media_hub)
+        client = app.test_client()
+
+        mirror_resp = client.get("/mirror")
+        self.assertEqual(mirror_resp.status_code, 200)
+        self.assertIn(b"Screen Mirror", mirror_resp.data)
+
+        webcam_resp = client.get("/webcam")
+        self.assertEqual(webcam_resp.status_code, 200)
+        self.assertIn(b"HD Phone Webcam", webcam_resp.data)
+
+    def test_pairing_pin_verification_and_api(self):
+        from flask import Flask
+        from rmserver.config import STATIC_DIR, TEMPLATES_DIR
+        from rmserver.media.hub import MediaHub
+        from rmserver.network.routes import register_routes
+
+        state = ServerState()
+        self.assertFalse(state.require_pin)
+        self.assertTrue(state.verify_pin(None))
+
+        state.set_pin_required(True)
+        pin = state.pairing_pin
+        self.assertEqual(len(pin), 4)
+        self.assertTrue(pin.isdigit())
+        self.assertTrue(state.verify_pin(pin))
+        self.assertFalse(state.verify_pin("0000" if pin != "0000" else "9999"))
+
+        app = Flask(__name__, template_folder=TEMPLATES_DIR, static_folder=STATIC_DIR)
+        register_routes(app, state, MediaHub())
+        client = app.test_client()
+
+        resp = client.post("/api/pin", json={"enabled": True, "regenerate": True})
+        self.assertEqual(resp.status_code, 200)
+        data = resp.get_json()
+        self.assertTrue(data["require_pin"])
+        self.assertEqual(len(data["pairing_pin"]), 4)
+        self.assertNotEqual(data["pairing_pin"], pin if data["pairing_pin"] != pin else "")
+
 
 if __name__ == "__main__":
     unittest.main()

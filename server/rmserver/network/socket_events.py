@@ -28,6 +28,15 @@ def register_socket_events(
     def handle_connect(auth=None):
         sid = request.sid
         ip = request.remote_addr or "Unknown"
+        if state.require_pin:
+            pin = auth.get("pin") if isinstance(auth, dict) else None
+            if not pin:
+                pin = request.args.get("pin")
+            if not state.verify_pin(pin):
+                state.log_event("AUTH_REJECT", f"Rejected unauthorized client: {ip}")
+                return False
+            state.authorized_ips.add(ip)
+
         agent = request.headers.get("User-Agent", "Remote Mouse Client")
         state.active_clients[sid] = {
             "sid": sid,
@@ -46,6 +55,8 @@ def register_socket_events(
         sid = request.sid
         client = state.active_clients.pop(sid, None)
         ip = client["ip"] if client else "Unknown"
+        if ip != "Unknown" and not any(c.get("ip") == ip for c in state.active_clients.values()):
+            state.authorized_ips.discard(ip)
         state.log_event("DISCONNECT", f"Client disconnected: {ip}")
         print(f"\n<<< [CLIENT DISCONNECTED] SID: {sid}", flush=True)
 

@@ -23,7 +23,7 @@ def register_routes(app: Flask, state: ServerState, media_hub: MediaHub) -> None
     @app.route("/mirror")
     def mirror_viewer():
         return render_template(
-            "media_viewer.html",
+            "stream_viewer.html",
             mode="mirror",
             title="Screen Mirror",
             media_port=media_hub.media_port,
@@ -32,7 +32,7 @@ def register_routes(app: Flask, state: ServerState, media_hub: MediaHub) -> None
     @app.route("/webcam")
     def webcam_viewer():
         return render_template(
-            "media_viewer.html",
+            "stream_viewer.html",
             mode="webcam",
             title="HD Phone Webcam",
             media_port=media_hub.media_port,
@@ -77,6 +77,8 @@ def register_routes(app: Flask, state: ServerState, media_hub: MediaHub) -> None
             "platform": sys.platform,
             "macos_accessibility": check_macos_accessibility(),
             "media": media_hub.get_status(),
+            "require_pin": state.require_pin,
+            "pairing_pin": state.pairing_pin if state.require_pin else None,
         })
 
     @app.route("/api/pause", methods=["POST"])
@@ -102,4 +104,20 @@ def register_routes(app: Flask, state: ServerState, media_hub: MediaHub) -> None
             state.log_event("KICK", f"Disconnected client SID: {sid[:8]}...")
             return jsonify({"status": "kicked", "sid": sid})
         return jsonify({"status": "not_found"}), 404
+
+    @app.route("/api/pin", methods=["POST"])
+    def api_pin():
+        data = request.get_json(silent=True) or {}
+        if "enabled" in data:
+            state.set_pin_required(bool(data["enabled"]))
+        if data.get("regenerate"):
+            state.regenerate_pin()
+        state.log_event(
+            "SECURITY",
+            f"Pairing PIN {'ENABLED' if state.require_pin else 'DISABLED'}",
+        )
+        return jsonify({
+            "require_pin": state.require_pin,
+            "pairing_pin": state.pairing_pin if state.require_pin else None,
+        })
 

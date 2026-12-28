@@ -258,7 +258,7 @@ class TvRemoteService : Service() {
                             put("all_ips", JSONArray(ips))
                             put("port", TCP_PORT)
                             put("udp_port", UDP_INPUT_PORT)
-                            put("version", "1.5.0")
+                            put("version", "2.1.0")
                         }.toString().toByteArray(Charsets.UTF_8)
 
                         try {
@@ -430,12 +430,12 @@ class TvRemoteService : Service() {
                     if (name.isNotEmpty()) svc?.handleKey(name, action)
                 }
                 "gamepad_button_down" -> {
-                    val code = data.optString("code", "")
-                    if (code.isNotEmpty()) svc?.handleKey(code, "press")
+                    val key = data.optString("input", "").ifEmpty { data.optString("code", "") }
+                    if (key.isNotEmpty()) svc?.handleKey(key, "press")
                 }
                 "gamepad_button_up" -> {
-                    val code = data.optString("code", "")
-                    if (code.isNotEmpty()) svc?.handleKey(code, "release")
+                    val key = data.optString("input", "").ifEmpty { data.optString("code", "") }
+                    if (key.isNotEmpty()) svc?.handleKey(key, "release")
                 }
             }
         }

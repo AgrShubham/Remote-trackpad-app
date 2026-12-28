@@ -226,7 +226,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val badgeTv = TextView(this).apply {
-            text = "TV SERVER v1.5.0"
+            text = "TV SERVER v2.1.0"
             textSize = 10.5f
             setTextColor(Color.parseColor("#14B8A6"))
             setTypeface(null, Typeface.BOLD)

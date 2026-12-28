@@ -1,5 +1,6 @@
 import io, { Socket } from 'socket.io-client';
 import { udpInputService } from './UdpInputService';
+import { settingsService } from './SettingsService';
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
 
@@ -34,7 +35,7 @@ class SocketService {
     this.listeners.forEach((listener) => listener(this.status, this.latency));
   }
 
-  public connect(ip: string, port: number = 5000, udpPort: number = 5002, serverName?: string) {
+  public connect(ip: string, port: number = 5000, udpPort: number = 5002, serverName?: string, pin?: string) {
     const host = `http://${ip}:${port}`;
 
     // If already actively connected to this exact IP and port, ignore duplicate call
@@ -63,6 +64,7 @@ class SocketService {
 
     this.socket = io(host, {
       transports: ['websocket', 'polling'],
+      auth: pin ? { pin } : undefined,
       reconnection: true,
       reconnectionAttempts: Infinity, // Keep retrying while network is transitioning
       reconnectionDelay: 500,
@@ -168,11 +170,12 @@ class SocketService {
   // ==================== Mouse Operations (Zero-Lag UDP Motion Pipeline) ====================
 
   public move(dx: number, dy: number) {
-    // 1. Try instantaneous UDP motion pipeline (<1ms, no Head-of-Line blocking)
-    const sentViaUdp = udpInputService.sendMove(dx, dy);
+    // 1. Try instantaneous UDP motion pipeline (<1ms, no Head-of-Line blocking) when enabled
+    const preferUdp = settingsService.getSettings().preferUdp !== false;
+    const sentViaUdp = preferUdp && udpInputService.sendMove(dx, dy);
     if (sentViaUdp) return;
 
-    // 2. Reliable fallback to WebSocket TCP if UDP socket not ready
+    // 2. Reliable fallback to WebSocket TCP if UDP disabled or socket not ready
     if (!this.socket || !this.socket.connected) return;
     this.socket.emit('move', { dx, dy });
   }
@@ -193,8 +196,9 @@ class SocketService {
   }
 
   public scroll(dx: number, dy: number) {
-    // 1. Try instantaneous UDP scroll pipeline
-    const sentViaUdp = udpInputService.sendScroll(dx, dy);
+    // 1. Try instantaneous UDP scroll pipeline when enabled
+    const preferUdp = settingsService.getSettings().preferUdp !== false;
+    const sentViaUdp = preferUdp && udpInputService.sendScroll(dx, dy);
     if (sentViaUdp) return;
 
     // 2. Reliable fallback to WebSocket TCP
@@ -259,7 +263,8 @@ class SocketService {
   }
 
   public xinputStick(side: 'L' | 'R', x: number, y: number) {
-    if (udpInputService.sendXInputStick(side, x, y)) {
+    const preferUdp = settingsService.getSettings().preferUdp !== false;
+    if (preferUdp && udpInputService.sendXInputStick(side, x, y)) {
       return;
     }
     if (!this.socket || !this.socket.connected) return;
